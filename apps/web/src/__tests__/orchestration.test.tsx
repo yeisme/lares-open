@@ -60,6 +60,12 @@ afterEach(() => {
   subagentStore.resetForTests()
 })
 
+/** Simulates user typing into a controlled input (jsdom needs both input + change, per repo convention). */
+function typeInto(el: HTMLElement, value: string): void {
+  fireEvent.input(el, { target: { value } })
+  fireEvent.change(el, { target: { value } })
+}
+
 describe('M4 Agent Orchestration', () => {
   it('enforces strict subagent depth 1..2 and rejects depth 3 in both store and UI', async () => {
     const fetchCalls: string[] = []
@@ -368,3 +374,330 @@ describe('M4 Agent Orchestration', () => {
     expect(getByTestId('btw-sheet')).toBeTruthy()
   })
 })
+
+describe('Lane C Polish: Subagent Tree search / status filter / bulk expand-collapse', () => {
+  const treeNodes: OrchestrationSubagent[] = [
+    { id: 'sub-w-1', parent_session_id: 'sess-main', depth: 1, role: 'worker', runtime: 'codex', model: 'gpt-5-codex', workspace_mode: 'inherit', status: 'working', brief: '实现配额导出 CSV', tools_summary: ['edit_file', 'bun test'], elapsed_ms: 4200, tokens_used: 900 },
+    { id: 'sub-w-2', parent_session_id: 'sess-main', depth: 1, role: 'worker', runtime: 'pi', model: 'auto', workspace_mode: 'worktree', worktree_branch: 'feat/quota-export', status: 'needs_you', brief: '确认导出字段', tools_summary: ['read_file'], elapsed_ms: 1500, tokens_used: 400 },
+    { id: 'sub-r-1', parent_session_id: 'sess-main', depth: 1, role: 'reviewer', runtime: 'claude_code', model: 'claude-sonnet-4', workspace_mode: 'inherit', status: 'done', brief: '审阅 hex 门禁', tools_summary: ['read_file'], result_summary: '0 硬编码 hex', diff_stat: '+12 -3', elapsed_ms: 900, tokens_used: 300 },
+    { id: 'sub-q-1', parent_session_id: 'sess-main', depth: 1, role: 'research', runtime: 'gemini', model: 'gemini-3-flash', workspace_mode: 'inherit', status: 'unknown', brief: '对账心跳', tools_summary: ['search_files'], elapsed_ms: 100, tokens_used: 50 },
+  ]
+
+  function renderTree() {
+    subagentStore.seedForTests({ nodes: treeNodes })
+    return render(<OrchestrationWorkspace autoLoad={false} />)
+  }
+
+  it('filters the tree by live search and by status pills with honest per-pill counts', () => {
+    const { container, getByTestId } = renderTree()
+    expect(container.querySelectorAll('[data-testid="subagent-node"]').length).toBe(4)
+
+    expect(getByTestId('subagent-tree-status-count-all').textContent).toBe('4')
+    expect(getByTestId('subagent-tree-status-count-working').textContent).toBe('1')
+    expect(getByTestId('subagent-tree-status-count-needs_you').textContent).toBe('1')
+    expect(getByTestId('subagent-tree-status-count-done').textContent).toBe('1')
+    expect(getByTestId('subagent-tree-status-count-unknown').textContent).toBe('1')
+
+    // Search by brief / model
+    const search = getByTestId('subagent-tree-search') as HTMLInputElement
+    typeInto(search, 'hex')
+    expect(container.querySelectorAll('[data-testid="subagent-node"]').length).toBe(1)
+    expect(getByTestId('subagent-node').getAttribute('data-node-id')).toBe('sub-r-1')
+
+    typeInto(search, 'feat/quota-export')
+    expect(container.querySelectorAll('[data-testid="subagent-node"]').length).toBe(1)
+    expect(getByTestId('subagent-node').getAttribute('data-node-id')).toBe('sub-w-2')
+
+    typeInto(search, '')
+
+    // Status pill: Needs you
+    fireEvent.click(getByTestId('subagent-tree-status-needs_you'))
+    expect(container.querySelectorAll('[data-testid="subagent-node"]').length).toBe(1)
+    expect(getByTestId('subagent-node').getAttribute('data-status')).toBe('needs_you')
+
+    // Status pill: Unknown (reconcile-only) still exposes ONLY reconcile
+    fireEvent.click(getByTestId('subagent-tree-status-unknown'))
+    expect(container.querySelectorAll('[data-testid="subagent-node"]').length).toBe(1)
+    expect(getByTestId('subagent-primary-action-sub-q-1').getAttribute('data-action-kind')).toBe('reconcile')
+
+    // No match -> honest empty state
+    typeInto(getByTestId('subagent-tree-search'), 'zzz-no-match')
+    expect(container.querySelectorAll('[data-testid="subagent-node"]').length).toBe(0)
+    expect(getByTestId('subagent-tree-filtered-empty')).toBeTruthy()
+  })
+
+  it('bulk collapses and expands every lane, and toggles a single lane independently', () => {
+    const { getByTestId, queryByTestId } = renderTree()
+
+    // All expanded by default
+    for (const lane of ['lead', 'worker', 'reviewer', 'research']) {
+      expect(getByTestId(`role-lane-${lane}`).getAttribute('data-collapsed')).toBe('false')
+    }
+
+    fireEvent.click(getByTestId('subagent-tree-collapse-all'))
+    for (const lane of ['lead', 'worker', 'reviewer', 'research']) {
+      expect(getByTestId(`role-lane-${lane}`).getAttribute('data-collapsed')).toBe('true')
+    }
+    // Collapsed lanes hide their nodes but keep the honest count
+    expect(queryByTestId('subagent-node')).toBeNull()
+    expect(getByTestId('role-lane-count-worker').textContent).toBe('2')
+
+    // Single-lane toggle is independent of the bulk state
+    fireEvent.click(getByTestId('role-lane-toggle-worker'))
+    expect(getByTestId('role-lane-worker').getAttribute('data-collapsed')).toBe('false')
+    expect(getByTestId('role-lane-reviewer').getAttribute('data-collapsed')).toBe('true')
+
+    fireEvent.click(getByTestId('subagent-tree-expand-all'))
+    for (const lane of ['lead', 'worker', 'reviewer', 'research']) {
+      expect(getByTestId(`role-lane-${lane}`).getAttribute('data-collapsed')).toBe('false')
+    }
+  })
+})
+
+describe('Lane C Polish: Tool-trace detail with inline Steer', () => {
+  it('opens the tool trace for a selected node, derives a deterministic trace, and sends an inline Steer', async () => {
+    window.history.replaceState(null, '', '/studio/agents?mode=mock')
+    const node: OrchestrationSubagent = {
+      id: 'sub-trace-1',
+      parent_session_id: 'sess-main',
+      depth: 1,
+      role: 'worker',
+      runtime: 'codex',
+      model: 'gpt-5-codex',
+      workspace_mode: 'worktree',
+      worktree_branch: 'feat/trace',
+      status: 'working',
+      brief: '实现工具轨迹',
+      tools_summary: ['read_file', 'edit_file'],
+      diff_stat: '+30 -4',
+      elapsed_ms: 5200,
+      tokens_used: 1200,
+    }
+    subagentStore.seedForTests({ nodes: [node] })
+    const { getByTestId, queryByTestId } = render(<OrchestrationWorkspace autoLoad={false} />)
+
+    expect(queryByTestId('subagent-tool-trace')).toBeNull()
+    fireEvent.click(getByTestId('subagent-tool-trace-sub-trace-1'))
+
+    const panel = getByTestId('subagent-tool-trace')
+    expect(panel.getAttribute('data-node-id')).toBe('sub-trace-1')
+    expect(subagentStore.getSnapshot().selectedNodeId).toBe('sub-trace-1')
+
+    const entries = Array.from(panel.querySelectorAll('[data-testid="subagent-tool-trace-entry"]'))
+    expect(entries.map((e) => e.getAttribute('data-tool'))).toEqual([
+      'read_file',
+      'edit_file',
+      'diff',
+      'elapsed',
+    ])
+
+    // Inline Steer: submit appends a steer note (mock) and the trace picks it up
+    fireEvent.change(getByTestId('subagent-tool-trace-steer-input'), { target: { value: '优先补测试' } })
+    fireEvent.click(getByTestId('subagent-tool-trace-steer-submit'))
+    await waitFor(() => {
+      expect(subagentStore.getSnapshot().nodes[0]?.steer_notes).toEqual(['优先补测试'])
+    })
+    await waitFor(() => {
+      expect(getByTestId('subagent-tool-trace-feedback').textContent).toContain('已发送')
+    })
+    const after = Array.from(getByTestId('subagent-tool-trace').querySelectorAll('[data-testid="subagent-tool-trace-entry"]'))
+    expect(after.map((e) => e.getAttribute('data-tool'))).toContain('steer')
+
+    fireEvent.click(getByTestId('subagent-tool-trace-close'))
+    expect(queryByTestId('subagent-tool-trace')).toBeNull()
+  })
+
+  it('keeps Steer Fail-Closed (disabled) for unknown/stale/lost nodes', () => {
+    window.history.replaceState(null, '', '/studio/agents?mode=mock')
+    subagentStore.seedForTests({
+      nodes: [
+        {
+          id: 'sub-unk-1',
+          parent_session_id: 'sess-main',
+          depth: 1,
+          role: 'research',
+          runtime: 'gemini',
+          model: 'gemini-3-flash',
+          workspace_mode: 'inherit',
+          status: 'unknown',
+          brief: '状态未知',
+          tools_summary: [],
+          elapsed_ms: 0,
+          tokens_used: 0,
+        },
+      ],
+    })
+    const { getByTestId } = render(<OrchestrationWorkspace autoLoad={false} />)
+    fireEvent.click(getByTestId('subagent-tool-trace-sub-unk-1'))
+
+    expect((getByTestId('subagent-tool-trace-steer-input') as HTMLInputElement).disabled).toBe(true)
+    expect((getByTestId('subagent-tool-trace-steer-submit') as HTMLButtonElement).disabled).toBe(true)
+    expect(getByTestId('subagent-tool-trace').textContent).toContain('仅对账')
+  })
+})
+
+describe('Lane C Polish: Swarm message filter & interactive post (AGY/Kimi only)', () => {
+  it('filters board messages by @mention / worker and posts a new message onto a live AGY board', async () => {
+    window.history.replaceState(null, '', '/studio/agents?mode=mock')
+    const { getByTestId, queryByTestId } = render(<OrchestrationWorkspace autoLoad={false} />)
+
+    // Non-swarm runtime: no board, composer not rendered, post refused
+    fireEvent.click(getByTestId('select-runtime-codex'))
+    expect(queryByTestId('swarm-message-compose')).toBeNull()
+    const refused = await subagentStore.postSwarmMessage('hello')
+    expect(refused).toEqual({ ok: false, reason: 'unsupported_runtime' })
+
+    // Switch to AGY and launch a mock board
+    fireEvent.click(getByTestId('select-runtime-agy'))
+    await act(async () => {
+      await subagentStore.launchSwarm('agy', 'Polish 群集')
+    })
+    expect(getByTestId('swarm-active-board')).toBeTruthy()
+    expect(getByTestId('swarm-message-list')).toBeTruthy()
+
+    // Seed a couple of extra messages so the filter has material
+    await act(async () => {
+      await subagentStore.postSwarmMessage('@worker-1 请先跑测试', 'worker-1')
+      await subagentStore.postSwarmMessage('全员注意：门禁变更', 'all')
+    })
+    const allCount = getByTestId('swarm-message-filter-count-all').textContent
+    expect(Number(allCount)).toBe(3)
+
+    // @mention filter keeps only messages that mention or target a member
+    fireEvent.click(getByTestId('swarm-message-filter-mention'))
+    const mentionMsgs = Array.from(document.querySelectorAll('[data-testid="swarm-message"]'))
+    expect(mentionMsgs.length).toBe(1)
+    expect(mentionMsgs[0]?.getAttribute('data-to')).toBe('worker-1')
+
+    // worker filter: messages not strictly lead->lead
+    fireEvent.click(getByTestId('swarm-message-filter-worker'))
+    const workerMsgs = Array.from(document.querySelectorAll('[data-testid="swarm-message"]'))
+    expect(workerMsgs.length).toBe(3)
+
+    fireEvent.click(getByTestId('swarm-message-filter-all'))
+    expect(document.querySelectorAll('[data-testid="swarm-message"]').length).toBe(3)
+
+    // Interactive post through the composer
+    fireEvent.change(getByTestId('swarm-message-input'), { target: { value: '请更新文档' } })
+    fireEvent.change(getByTestId('swarm-message-to'), { target: { value: 'worker-1' } })
+    fireEvent.submit(getByTestId('swarm-message-compose'))
+    await waitFor(() => {
+      expect(getByTestId('swarm-message-feedback').textContent).toContain('已发布')
+    })
+    expect(document.querySelectorAll('[data-testid="swarm-message"]').length).toBe(4)
+    expect(subagentStore.getSnapshot().swarmBoard?.messages.at(-1)).toMatchObject({
+      from: 'owner',
+      to: 'worker-1',
+      text: '请更新文档',
+    })
+    // Invariant: posting never pollutes the main transcript
+    expect(subagentStore.getSnapshot().mainTranscript.length).toBe(0)
+
+    // Switching to a non-swarm runtime removes the board and the composer
+    fireEvent.click(getByTestId('select-runtime-pi'))
+    expect(queryByTestId('swarm-message-compose')).toBeNull()
+    const noBoard = await subagentStore.postSwarmMessage('hi')
+    expect(noBoard).toEqual({ ok: false, reason: 'unsupported_runtime' })
+  })
+})
+
+describe('Lane C Polish: /btw ring buffer (last 5)', () => {
+  it('keeps only the 5 most recent ephemeral Q&As, supports 1-click re-open, and clears without touching main context', async () => {
+    window.history.replaceState(null, '', '/studio/agents?mode=mock')
+    const { getByTestId, queryByTestId, container } = render(
+      <BtwSheet open enableShortcut={false} />,
+    )
+
+    for (let i = 1; i <= 7; i += 1) {
+      await act(async () => {
+        await subagentStore.askBtw(`问题 ${i}`)
+      })
+    }
+
+    // Ring cap: 7 asked, only 5 retained, newest first
+    const history = subagentStore.getSnapshot().btwHistory
+    expect(history.length).toBe(5)
+    expect(history.map((h) => h.question)).toEqual(['问题 7', '问题 6', '问题 5', '问题 4', '问题 3'])
+    expect(getByTestId('btw-ring-occupancy').textContent).toContain('ring 5/5')
+    expect(container.querySelectorAll('[data-testid^="btw-item-"]').length).toBe(5)
+    // The oldest surviving entry is #3; #1 and #2 have evaporated
+    expect(history.every((h) => h.pollutes_main_context === false)).toBe(true)
+
+    // 1-click re-open refills the input with the question text
+    const third = history[2]
+    fireEvent.click(getByTestId(`btw-reopen-${third.btw_id}`))
+    expect((getByTestId('btw-question-input') as HTMLInputElement).value).toBe('问题 5')
+
+    // Clear wipes the ring
+    fireEvent.click(getByTestId('btw-clear-history'))
+    expect(subagentStore.getSnapshot().btwHistory.length).toBe(0)
+    expect(queryByTestId('btw-clear-history')).toBeNull()
+    expect(getByTestId('btw-ring-occupancy').textContent).toContain('ring 0/5')
+
+    // Invariant: none of this touched main context
+    expect(subagentStore.getSnapshot().mainTranscript.length).toBe(0)
+    expect(subagentStore.getSnapshot().contextXRay.total_tokens).toBe(0)
+  })
+})
+
+describe('Lane C Polish: /compact preview & Prompt Queue priority toggle / reorder', () => {
+  it('previews /compact token savings and enqueues it as a high-priority prompt', async () => {
+    subagentStore.seedForTests({
+      contextXRay: {
+        total_tokens: 100000,
+        max_tokens: 200000,
+        segments: [
+          { label: '系统与规范上下文', tokens: 40000 },
+          { label: '主会话转录', tokens: 40000 },
+          { label: '工具输出摘要', tokens: 20000 },
+        ],
+      },
+    })
+    const { getByTestId, queryByTestId } = render(<OrchestrationWorkspace autoLoad={false} />)
+
+    // Compactable = 60k; ~85% reclaimable = 51k; kept 49k => 25% of 200k
+    expect(queryByTestId('context-xray-compact-preview')).toBeNull()
+    expect(getByTestId('context-xray-compact-toggle').textContent).toContain('51,000')
+    fireEvent.click(getByTestId('context-xray-compact-toggle'))
+
+    expect(getByTestId('context-xray-compact-before').textContent).toBe('50%')
+    expect(getByTestId('context-xray-compact-reclaim').textContent).toContain('−51,000')
+    expect(getByTestId('context-xray-compact-after').textContent).toBe('25%')
+
+    fireEvent.click(getByTestId('context-xray-run-compact'))
+    const queue = subagentStore.getSnapshot().promptQueue
+    expect(queue.length).toBe(1)
+    expect(queue[0]).toMatchObject({ text: '/compact', priority: 'high' })
+    expect(queryByTestId('context-xray-compact-preview')).toBeNull()
+  })
+
+  it('toggles a queued prompt priority in place and reorders with up/down without losing items', () => {
+    subagentStore.enqueuePrompt('第一条', 'normal')
+    subagentStore.enqueuePrompt('第二条', 'normal')
+    subagentStore.enqueuePrompt('第三条', 'high')
+    const { getByTestId, container } = render(<OrchestrationWorkspace autoLoad={false} />)
+
+    const ids = subagentStore.getSnapshot().promptQueue.map((p) => p.id)
+    const rowsBefore = Array.from(container.querySelectorAll('[data-testid="prompt-queue-item"]')).map((el) => el.textContent)
+    expect(rowsBefore[0]).toContain('第一条')
+    expect(rowsBefore[2]).toContain('高优')
+
+    // Priority toggle: order unchanged, flag flips
+    fireEvent.click(getByTestId(`prompt-queue-priority-${ids[0]}`))
+    expect(subagentStore.getSnapshot().promptQueue.map((p) => [p.text, p.priority])).toEqual([
+      ['第一条', 'high'],
+      ['第二条', 'normal'],
+      ['第三条', 'high'],
+    ])
+    const rowsAfterToggle = Array.from(container.querySelectorAll('[data-testid="prompt-queue-item"]'))
+    expect(rowsAfterToggle[0]?.textContent).toContain('高优')
+
+    // Reorder: move the 3rd item up twice -> it becomes the head
+    const upBtns = () => Array.from(container.querySelectorAll('[aria-label="上移"]')) as HTMLButtonElement[]
+    fireEvent.click(upBtns()[2])
+    fireEvent.click(upBtns()[1])
+    expect(subagentStore.getSnapshot().promptQueue.map((p) => p.text)).toEqual(['第三条', '第一条', '第二条'])
+    expect(subagentStore.getSnapshot().promptQueue.length).toBe(3)
+  })
+})
+

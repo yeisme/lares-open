@@ -71,6 +71,120 @@ export interface QueuedPrompt {
   created_at: string
 }
 
+/** Subagent Tree status filter buckets (`failed` folds into `working` for triage purposes). */
+export const TREE_STATUS_FILTERS = ['all', 'working', 'needs_you', 'done', 'unknown'] as const
+export type TreeStatusFilter = (typeof TREE_STATUS_FILTERS)[number]
+
+export function matchesTreeStatusFilter(status: ExtendedSubagentStatus, filter: TreeStatusFilter): boolean {
+  if (filter === 'all') return true
+  if (filter === 'working') return status === 'working' || status === 'failed'
+  if (filter === 'needs_you') return status === 'needs_you'
+  if (filter === 'done') return status === 'done'
+  return isReconcileOnlyStatus(status)
+}
+
+/** Case-insensitive tree search across id / brief / role / runtime / model / worktree branch. */
+export function matchesTreeSearch(node: OrchestrationSubagent, query: string): boolean {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return true
+  return [
+    node.id,
+    node.brief,
+    node.role,
+    node.runtime,
+    node.model,
+    node.worktree_branch ?? '',
+    ...(node.steer_notes ?? []),
+  ]
+    .join('\n')
+    .toLowerCase()
+    .includes(needle)
+}
+
+/** One entry of a subagent's tool trace (derived locally from node data; no extra contract). */
+export interface ToolTraceEntry {
+  seq: number
+  tool: string
+  summary: string
+  elapsed_ms?: number
+}
+
+/**
+ * Derives a readable tool-trace from a node's `tools_summary` + timing + diff stat.
+ * Pure and deterministic so it can be unit-tested.
+ */
+export function buildToolTrace(node: OrchestrationSubagent): ToolTraceEntry[] {
+  const entries: ToolTraceEntry[] = node.tools_summary.map((tool, idx) => ({
+    seq: idx + 1,
+    tool,
+    summary: tool === node.tools_summary[0] ? node.brief : `调用 ${tool}`,
+  }))
+  let seq = entries.length
+  if (node.diff_stat) {
+    seq += 1
+    entries.push({ seq, tool: 'diff', summary: `改动统计 ${node.diff_stat}` })
+  }
+  if (node.result_summary) {
+    seq += 1
+    entries.push({ seq, tool: 'result', summary: node.result_summary })
+  }
+  for (const note of node.steer_notes ?? []) {
+    seq += 1
+    entries.push({ seq, tool: 'steer', summary: note })
+  }
+  if (typeof node.elapsed_ms === 'number' && node.elapsed_ms > 0) {
+    seq += 1
+    entries.push({ seq, tool: 'elapsed', summary: `累计耗时 ${(node.elapsed_ms / 1000).toFixed(1)}s`, elapsed_ms: node.elapsed_ms })
+  }
+  return entries
+}
+
+/** /btw ephemeral ring size: only the last N Q&As are kept in session memory. */
+export const BTW_RING_SIZE = 5
+
+/** Newest-first bounded ring: keeps at most BTW_RING_SIZE ephemeral Q&As. */
+export function pushBtwRing(
+  history: readonly BtwEphemeralResponse[],
+  next: BtwEphemeralResponse,
+): BtwEphemeralResponse[] {
+  return [next, ...history].slice(0, BTW_RING_SIZE)
+}
+
+/** Swarm board message filter buckets: every message, only @mentions, or only worker traffic. */
+export const SWARM_MESSAGE_FILTERS = ['all', 'mention', 'worker'] as const
+export type SwarmMessageFilterKind = (typeof SWARM_MESSAGE_FILTERS)[number]
+
+export function matchesSwarmMessageFilter(
+  msg: { from: string; to: string; text: string },
+  filter: SwarmMessageFilterKind,
+): boolean {
+  if (filter === 'all') return true
+  if (filter === 'mention') return /@[a-z0-9_-]+/i.test(msg.text) || msg.to.startsWith('@')
+  // worker: anything a non-lead member sent or that targets a non-lead member.
+  return msg.from !== 'lead' || msg.to !== 'lead'
+}
+
+/**
+ * /compact token-savings preview. Transcript + tool-output segments are compactable; system
+ * and spec context is always retained. A compact summary is estimated to keep ~15% of the
+ * compacted material. Pure and deterministic so it can be unit-tested.
+ */
+export function estimateCompactSavings(xray: {
+  total_tokens: number
+  segments: readonly { label: string; tokens: number }[]
+}): { reclaimable_tokens: number; kept_tokens: number; reclaimable_pct: number } {
+  const COMPACTABLE = /转录|工具输出|transcript|tool/i
+  let compactable = 0
+  for (const seg of xray.segments) {
+    if (COMPACTABLE.test(seg.label)) compactable += seg.tokens
+  }
+  const reclaimable = Math.round(compactable * 0.85)
+  const kept = Math.max(0, xray.total_tokens - reclaimable)
+  const pct =
+    xray.total_tokens > 0 ? Math.min(100, Math.round((reclaimable / xray.total_tokens) * 100)) : 0
+  return { reclaimable_tokens: reclaimable, kept_tokens: kept, reclaimable_pct: pct }
+}
+
 export interface HandoffRecord {
   id: string
   from_runtime: AgentRuntimeId
@@ -129,6 +243,19 @@ export interface OrchestrationState {
   rewindHistory: readonly RewindRecord[]
   rewindLoading: boolean
   rewindError: ApiErrorView | null
+  /** Subagent Tree live search query. */
+  treeSearchQuery: string
+  /** Subagent Tree status filter pill. */
+  treeStatusFilter: TreeStatusFilter
+  /** Lanes (by RoleLaneId) currently collapsed by the user; `collapsedAll` is the bulk toggle. */
+  collapsedLanes: readonly RoleLaneId[]
+  lanesExpandedOverride: boolean | null
+  /** Tool-trace detail panel open for the selected node. */
+  toolTraceOpen: boolean
+  /** Swarm board live message filter. */
+  swarmMessageFilter: 'all' | 'mention' | 'worker'
+  /** /btw ring has been cleared at least once this session (UI hint). */
+  btwRingCleared: boolean
 }
 
 export interface SpawnSubagentInput {
@@ -237,6 +364,13 @@ function createInitialState(): OrchestrationState {
     rewindHistory: [],
     rewindLoading: false,
     rewindError: null,
+    treeSearchQuery: '',
+    treeStatusFilter: 'all',
+    collapsedLanes: [],
+    lanesExpandedOverride: null,
+    toolTraceOpen: false,
+    swarmMessageFilter: 'all',
+    btwRingCleared: false,
   }
 }
 
@@ -449,6 +583,50 @@ class SubagentStore {
 
   selectNode(nodeId: string | null): void {
     this.setState((prev) => ({ ...prev, selectedNodeId: nodeId }))
+  }
+
+  setTreeSearchQuery(query: string): void {
+    this.setState((prev) =>
+      prev.treeSearchQuery === query ? prev : { ...prev, treeSearchQuery: query },
+    )
+  }
+
+  setTreeStatusFilter(filter: TreeStatusFilter): void {
+    this.setState((prev) =>
+      prev.treeStatusFilter === filter ? prev : { ...prev, treeStatusFilter: filter },
+    )
+  }
+
+  toggleLaneCollapsed(lane: RoleLaneId): void {
+    this.setState((prev) => {
+      const collapsed = prev.collapsedLanes.includes(lane)
+        ? prev.collapsedLanes.filter((l) => l !== lane)
+        : [...prev.collapsedLanes, lane]
+      return { ...prev, collapsedLanes: collapsed, lanesExpandedOverride: null }
+    })
+  }
+
+  /** Bulk expand/collapse every lane. */
+  setAllLanesCollapsed(collapsed: boolean): void {
+    this.setState((prev) => ({
+      ...prev,
+      collapsedLanes: collapsed ? [...ROLE_LANE_ORDER] : [],
+      lanesExpandedOverride: collapsed ? false : true,
+    }))
+  }
+
+  openToolTrace(open: boolean): void {
+    this.setState((prev) => ({ ...prev, toolTraceOpen: open }))
+  }
+
+  setSwarmMessageFilter(filter: OrchestrationState['swarmMessageFilter']): void {
+    this.setState((prev) =>
+      prev.swarmMessageFilter === filter ? prev : { ...prev, swarmMessageFilter: filter },
+    )
+  }
+
+  clearBtwHistory(): void {
+    this.setState((prev) => ({ ...prev, btwHistory: [], btwRingCleared: true }))
   }
 
   clearValidationError(): void {
@@ -795,6 +973,9 @@ class SubagentStore {
     return this.modelSwapSubagent(id, target.model, 'rerun_failed')
   }
 
+  /** Monotonic counter making mock ids unique even for same-millisecond calls. */
+  private btwMockSeq = 0
+
   async askBtw(
     question: string,
     fastModel = 'auto_fast',
@@ -805,9 +986,10 @@ class SubagentStore {
     this.setState((prev) => ({ ...prev, btwLoading: true, btwError: null }))
 
     if (isExplicitMockMode()) {
+      this.btwMockSeq += 1
       const response: BtwEphemeralResponse = {
         schema: 'lares.btw_ephemeral.v1',
-        btw_id: `btw-${Date.now().toString(36)}`,
+        btw_id: `btw-${Date.now().toString(36)}-${this.btwMockSeq.toString(36)}`,
         session_id: this.state.sessionId,
         question: trimmed,
         answer: `[Mock Fast Answer] 针对「${trimmed}」的旁路速答：不影响主会话上下文。`,
@@ -820,7 +1002,7 @@ class SubagentStore {
       this.setState((prev) => ({
         ...prev,
         btwLoading: false,
-        btwHistory: [response, ...prev.btwHistory],
+        btwHistory: pushBtwRing(prev.btwHistory, response),
       }))
       return response
     }
@@ -847,7 +1029,7 @@ class SubagentStore {
       ...prev,
       btwLoading: false,
       btwError: null,
-      btwHistory: [res.data, ...prev.btwHistory],
+      btwHistory: pushBtwRing(prev.btwHistory, res.data),
     }))
     return res.data
   }
@@ -1033,6 +1215,95 @@ class SubagentStore {
       ...prev,
       promptQueue: [...prev.promptQueue, item],
     }))
+  }
+
+  /** Flips a queued prompt between normal/high priority in place (no re-order). */
+  toggleQueuedPromptPriority(id: string): void {
+    this.setState((prev) => ({
+      ...prev,
+      promptQueue: prev.promptQueue.map((item) =>
+        item.id === id
+          ? { ...item, priority: item.priority === 'high' ? 'normal' : 'high' }
+          : item,
+      ),
+    }))
+  }
+
+  /**
+   * Posts a message onto the active Exclusive Swarm board. Strictly guarded: returns false
+   * without touching the board when the active runtime is not AGY/Kimi or no board is live,
+   * so this stays disabled on all other runtimes in both mock and live mode.
+   */
+  async postSwarmMessage(
+    text: string,
+    to = 'all',
+  ): Promise<
+    | { ok: true; seq: number }
+    | { ok: false; reason: 'unsupported_runtime' | 'no_active_board' | 'empty_text' }
+  > {
+    const trimmed = text.trim()
+    if (!trimmed) return { ok: false, reason: 'empty_text' }
+
+    const runtime = this.state.activeRuntime
+    if (!supportsNativeSwarm(runtime)) {
+      this.setState((prev) => ({
+        ...prev,
+        swarmValidation: {
+          runtime,
+          supported: false,
+          reason: 'unsupported_runtime',
+          message: SWARM_UNSUPPORTED_COPY,
+          recommended_alternative: 'subagent_tree',
+        },
+      }))
+      return { ok: false, reason: 'unsupported_runtime' }
+    }
+
+    const board = this.state.swarmBoard
+    if (!board || board.runtime !== runtime) {
+      return { ok: false, reason: 'no_active_board' }
+    }
+
+    if (isExplicitMockMode()) {
+      const nextSeq = board.messages.reduce((max, m) => Math.max(max, m.seq), 0) + 1
+      this.setState((prev) => ({
+        ...prev,
+        swarmBoard: prev.swarmBoard
+          ? {
+              ...prev.swarmBoard,
+              messages: [
+                ...prev.swarmBoard.messages,
+                {
+                  seq: nextSeq,
+                  from: 'owner',
+                  to,
+                  text: trimmed,
+                  created_at: new Date().toISOString(),
+                },
+              ],
+            }
+          : prev.swarmBoard,
+      }))
+      return { ok: true, seq: nextSeq }
+    }
+
+    const res = await apiRequest<{ board?: unknown; seq?: number }>(
+      '/api/v1/mira/swarm/messages',
+      {
+        method: 'POST',
+        body: { runtime, to, text: trimmed },
+        fetchImpl: this.fetchImpl,
+      },
+    )
+    if (!res.ok) {
+      this.setState((prev) => ({ ...prev, swarmError: res.error }))
+      return { ok: false, reason: 'no_active_board' }
+    }
+    const parsed = ExclusiveSwarmBoardSchema.safeParse(res.data.board ?? res.data)
+    if (parsed.success) {
+      this.setState((prev) => ({ ...prev, swarmBoard: parsed.data, swarmError: null }))
+    }
+    return { ok: true, seq: typeof res.data.seq === 'number' ? res.data.seq : 0 }
   }
 
   removeQueuedPrompt(id: string): void {

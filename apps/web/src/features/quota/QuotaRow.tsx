@@ -1,10 +1,20 @@
+import { AlertTriangle } from 'lucide-react'
 import { supportsNativeSwarm } from '@pa/contracts'
 import { ScreenShareMask, StatusPill } from '../../primitives'
-import { formatResetCountdown, type QuotaRowModel } from './quota-store'
+import {
+  formatResetCountdown,
+  parseSecondaryWindowPct,
+  type QuotaRowModel,
+  type QuotaWindowMode,
+} from './quota-store'
 
 export interface QuotaRowProps {
   item: QuotaRowModel
   nowMs?: number
+  /** Which window(s) to render in the Used cell. */
+  windowMode?: QuotaWindowMode
+  /** Rows with a reading at/above this get an alert badge. */
+  alertThresholdPct?: number
 }
 
 const SOURCE_LABELS: Record<QuotaRowModel['source'], string> = {
@@ -19,11 +29,71 @@ function meterFillClass(pct: number): string {
   return 'bg-brand'
 }
 
-export function QuotaRow({ item, nowMs }: QuotaRowProps) {
+function Meter({
+  label,
+  pct,
+  alert,
+  estimated,
+  nowMs,
+  resetsAt,
+}: {
+  label: string
+  pct: number | null
+  alert: boolean
+  estimated: boolean
+  nowMs?: number
+  resetsAt?: string
+}) {
+  if (pct === null) {
+    return (
+      <span className="inline-flex items-center gap-1.5">
+        <StatusPill status="unknown" label="未知" />
+      </span>
+    )
+  }
+  return (
+    <span className="inline-flex items-center gap-2" data-window={label}>
+      <div
+        role="progressbar"
+        aria-label={`${label} 已用配额`}
+        aria-valuenow={pct}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        className="h-1.5 w-20 overflow-hidden rounded-full bg-surface-sunken"
+      >
+        <div
+          className={`h-full rounded-full transition-all ${meterFillClass(pct)}`}
+          style={{ width: `${pct}%` }}
+        />
+      </div>
+      <span className="w-9 text-right font-mono font-medium text-foreground tabular-nums">
+        {pct}%
+      </span>
+      {estimated ? <span className="text-[10px] text-muted-foreground">估算</span> : null}
+      {alert ? (
+        <span
+          data-testid="quota-alert-badge"
+          className="inline-flex items-center gap-0.5 text-[10px] font-medium text-destructive"
+        >
+          <AlertTriangle className="h-3 w-3" aria-hidden="true" />
+          告警
+        </span>
+      ) : null}
+      {resetsAt && label === '5h' ? (
+        <span className="sr-only">{formatResetCountdown(resetsAt, nowMs)}</span>
+      ) : null}
+    </span>
+  )
+}
+
+export function QuotaRow({ item, nowMs, windowMode = 'both', alertThresholdPct = 80 }: QuotaRowProps) {
   const isSwarmCapable = supportsNativeSwarm(item.runtime)
   const isUnknown = item.measurement_state === 'unknown'
   const roundedPct = Math.round(item.primary_used_pct)
   const resetText = formatResetCountdown(item.resets_at, nowMs)
+  const sec7d = parseSecondaryWindowPct(item.secondary_summary)
+  const show5h = windowMode !== '7d'
+  const show7d = windowMode !== '5h'
 
   return (
     <tr
@@ -70,33 +140,35 @@ export function QuotaRow({ item, nowMs }: QuotaRowProps) {
 
       <td
         data-testid={`quota-used-${item.runtime}`}
+        data-window-mode={windowMode}
         className="px-3 py-2 align-middle"
       >
-        {isUnknown ? (
-          <StatusPill status="unknown" label="未知" />
-        ) : (
-          <div className="flex items-center gap-2">
-            <div
-              role="progressbar"
-              aria-label={`${item.display_name} 已用配额`}
-              aria-valuenow={roundedPct}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              className="h-1.5 w-20 overflow-hidden rounded-full bg-surface-sunken"
-            >
-              <div
-                className={`h-full rounded-full transition-all ${meterFillClass(roundedPct)}`}
-                style={{ width: `${roundedPct}%` }}
-              />
-            </div>
-            <span className="w-9 text-right font-mono font-medium text-foreground tabular-nums">
-              {roundedPct}%
-            </span>
-            {item.measurement_state === 'estimated' ? (
-              <span className="text-[10px] text-muted-foreground">估算</span>
-            ) : null}
-          </div>
-        )}
+        <div className="flex flex-col gap-1">
+          {isUnknown ? (
+            <Meter label={show5h ? '5h' : '7d'} pct={null} alert={false} estimated={false} />
+          ) : (
+            <>
+              {show5h ? (
+                <Meter
+                  label="5h"
+                  pct={roundedPct}
+                  alert={roundedPct >= alertThresholdPct}
+                  estimated={item.measurement_state === 'estimated'}
+                  nowMs={nowMs}
+                  resetsAt={item.resets_at}
+                />
+              ) : null}
+              {show7d ? (
+                <Meter
+                  label="7d"
+                  pct={sec7d}
+                  alert={sec7d !== null && sec7d >= alertThresholdPct}
+                  estimated
+                />
+              ) : null}
+            </>
+          )}
+        </div>
       </td>
 
       <td className="px-3 py-2 align-middle font-mono text-muted-foreground tabular-nums">

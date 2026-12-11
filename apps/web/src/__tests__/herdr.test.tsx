@@ -1,9 +1,8 @@
 /// <reference types="bun" />
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
 import { JSDOM } from 'jsdom'
-import { act, cleanup, fireEvent, render, waitFor } from '@testing-library/react'
 import { appStore } from '../app/app-store'
 import {
   HerdrWorkspace,
@@ -36,6 +35,12 @@ function installDomGlobals() {
     configurable: true,
   })
 }
+
+// DOM globals MUST exist before react-dom is imported, otherwise React's synthetic event system
+// (onChange etc.) binds to a missing document and controlled-input updates never reach stores.
+// Matches the convention in orchestration.test.tsx / quota-machines.test.tsx.
+installDomGlobals()
+const { act, cleanup, fireEvent, render, waitFor } = await import('@testing-library/react')
 
 function makeSession(
   overrides: Partial<MiraHerdrSession> & Pick<MiraHerdrSession, 'id' | 'attention'>,
@@ -144,16 +149,31 @@ function makeTranscript(overrides: Partial<MiraTranscript> = {}): MiraTranscript
   }
 }
 
+/**
+ * Simulates user typing into a React controlled input under jsdom and flushes React.
+ * NOTE: this file imports RTL before installing DOM globals (in beforeAll), so React's synthetic
+ * onChange needs an explicit `act` flush for the store update to be observable synchronously.
+ */
+async function typeInto(el: HTMLElement, value: string): Promise<void> {
+  const proto =
+    el.tagName === 'TEXTAREA'
+      ? (el.constructor as typeof HTMLTextAreaElement).prototype
+      : HTMLInputElement.prototype
+  const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set
+  await act(async () => {
+    if (setter) setter.call(el, value)
+    else (el as HTMLInputElement).value = value
+    el.dispatchEvent(new Event('input', { bubbles: true }))
+    el.dispatchEvent(new Event('change', { bubbles: true }))
+  })
+}
+
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { 'content-type': 'application/json' },
   })
 }
-
-beforeAll(() => {
-  installDomGlobals()
-})
 
 beforeEach(() => {
   appStore.resetForTests()
@@ -505,3 +525,286 @@ describe('M3 Alma-Herdr: Zero Eager xterm Load, Lazy TerminalFlip & Clean Teardo
     expect(teardownCount).toBe(2)
   })
 })
+
+describe('Lane C Polish: Herdr search / runtime filter / pin', () => {
+  function setupSessions(sessions: MiraHerdrSession[], transcript?: MiraTranscript) {
+    const mockFetch = (async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url.endsWith('/api/v1/mira/sessions')) return jsonResponse(makeDiscovery(sessions))
+      if (url.includes('/transcript')) return jsonResponse(transcript ?? makeTranscript({ session_id: 'w1:p1', awaiting_input: false, active_prompt: undefined }))
+      return jsonResponse({}, 404)
+    }) as unknown as typeof fetch
+    return mockFetch
+  }
+
+  const mixed: MiraHerdrSession[] = [
+    makeSession({ id: 'w1:p1', title: 'auth-refactor', agent: 'claude_code', display_agent: 'Claude Code', attention: 'needs_you' }),
+    makeSession({ id: 'w1:p2', title: 'write-tests', agent: 'codex', display_agent: 'Codex', attention: 'working' }),
+    makeSession({ id: 'w2:p1', title: 'docs-sync', agent: 'pi', display_agent: 'Pi', attention: 'working', workspace_label: 'docs', cwd_label: 'docs' }),
+    makeSession({ id: 'w2:p2', title: 'quota-polish', agent: 'agy', display_agent: 'Antigravity', attention: 'settled', workspace_label: 'docs', cwd_label: 'docs' }),
+    makeSession({ id: 'w2:p3', title: 'translate-notes', agent: 'kimi', display_agent: 'Kimi Code', attention: 'settled', workspace_label: 'docs', cwd_label: 'docs' }),
+  ]
+
+  it('filters sessions by free-text search and by runtime pills with honest per-pill counts', async () => {
+    const { container, getByTestId } = render(
+      <HerdrWorkspace fetchImpl={setupSessions(mixed)} search="" />,
+    )
+    await waitFor(() => {
+      expect(container.querySelectorAll('[data-testid="herdr-session-item"]').length).toBe(5)
+    })
+
+    expect(getByTestId('herdr-runtime-filter')).toBeTruthy()
+    expect(getByTestId('herdr-runtime-count-all').textContent).toBe('5')
+    expect(getByTestId('herdr-runtime-count-claude').textContent).toBe('1')
+    expect(getByTestId('herdr-runtime-count-pi').textContent).toBe('1')
+
+    // Search matches title / workspace / cwd / id / agent: 'docs' hits every docs-workspace session
+    const search = getByTestId('herdr-session-search') as HTMLInputElement
+    await typeInto(search, 'docs')
+    const docsIds = Array.from(container.querySelectorAll('[data-testid="herdr-session-item"]')).map((el) => el.getAttribute('data-session-id'))
+    expect(docsIds).toEqual(['w2:p1', 'w2:p2', 'w2:p3'])
+
+    // Search narrows to a unique title substring
+    await typeInto(search, 'auth-refactor')
+    expect(container.querySelectorAll('[data-testid="herdr-session-item"]').length).toBe(1)
+    expect(getByTestId('herdr-session-item').getAttribute('data-session-id')).toBe('w1:p1')
+
+    // Search is case-insensitive across the runtime label
+    await typeInto(search, 'KIMI')
+    expect(getByTestId('herdr-session-item').getAttribute('data-session-id')).toBe('w2:p3')
+
+    // A no-match search shows the honest filtered empty state
+    await typeInto(search, 'zzz-no-such-session')
+    expect(container.querySelectorAll('[data-testid="herdr-session-item"]').length).toBe(0)
+    expect(getByTestId('herdr-empty-sessions').getAttribute('data-filtered')).toBe('true')
+
+    // One-click clear restores everything
+    fireEvent.click(getByTestId('herdr-session-search-clear'))
+    expect((getByTestId('herdr-session-search') as HTMLInputElement).value).toBe('')
+    expect(container.querySelectorAll('[data-testid="herdr-session-item"]').length).toBe(5)
+
+    // Runtime pill: Codex only
+    fireEvent.click(getByTestId('herdr-runtime-codex'))
+    const codexItems = Array.from(container.querySelectorAll('[data-testid="herdr-session-item"]'))
+    expect(codexItems.map((el) => el.getAttribute('data-session-id'))).toEqual(['w1:p2'])
+
+    // Runtime pill: AGY
+    fireEvent.click(getByTestId('herdr-runtime-agy'))
+    expect(container.querySelectorAll('[data-testid="herdr-session-item"]').length).toBe(1)
+    expect(getByTestId('herdr-session-item').getAttribute('data-session-id')).toBe('w2:p2')
+
+    // Back to All restores every session
+    fireEvent.click(getByTestId('herdr-runtime-all'))
+    expect(container.querySelectorAll('[data-testid="herdr-session-item"]').length).toBe(5)
+  })
+
+  it('pins a session to a dedicated top bucket above every attention bucket and unpins on second click', async () => {
+    const { container, getByTestId, queryByTestId } = render(
+      <HerdrWorkspace fetchImpl={setupSessions(mixed)} search="" />,
+    )
+    await waitFor(() => {
+      expect(container.querySelectorAll('[data-testid="herdr-session-item"]').length).toBe(5)
+    })
+
+    // No pinned bucket initially; strict attention order first
+    expect(queryByTestId('herdr-bucket-pinned')).toBeNull()
+    const before = Array.from(container.querySelectorAll('[data-testid="herdr-session-item"]')).map((el) => el.getAttribute('data-session-id'))
+    expect(before[0]).toBe('w1:p1')
+
+    // Pin a *settled* session — it must jump above the needs_you session.
+    // (Click the pin on the last item explicitly so it is unambiguous which session moves.)
+    const lastItem = container.querySelector('[data-testid="herdr-session-item"][data-session-id="w2:p3"]')
+    expect(lastItem?.getAttribute('data-attention')).toBe('settled')
+    fireEvent.click(getByTestId('herdr-pin-w2:p3'))
+    expect(getByTestId('herdr-bucket-pinned')).toBeTruthy()
+    const after = Array.from(container.querySelectorAll('[data-testid="herdr-session-item"]')).map((el) => el.getAttribute('data-session-id'))
+    expect(after[0]).toBe('w2:p3')
+    expect(getByTestId('herdr-pin-w2:p3').getAttribute('aria-pressed')).toBe('true')
+    // The pinned item is the FIRST rendered session item and carries data-pinned="true"
+    const firstItem = container.querySelector('[data-testid="herdr-session-item"]')
+    expect(firstItem?.getAttribute('data-session-id')).toBe('w2:p3')
+    expect(firstItem?.getAttribute('data-pinned')).toBe('true')
+
+    // Pin a second one — most recently pinned floats first
+    fireEvent.click(getByTestId('herdr-pin-w1:p2'))
+    const two = Array.from(container.querySelectorAll('[data-testid="herdr-bucket-pinned"] [data-testid="herdr-session-item"]')).map((el) => el.getAttribute('data-session-id'))
+    expect(two).toEqual(['w1:p2', 'w2:p3'])
+
+    // Unpin restores strict attention order for that session
+    fireEvent.click(getByTestId('herdr-pin-w1:p2'))
+    expect(queryByTestId('herdr-pin-w1:p2')?.getAttribute('aria-pressed')).toBe('false')
+    const restored = Array.from(container.querySelectorAll('[data-testid="herdr-bucket-pinned"] [data-testid="herdr-session-item"]')).map((el) => el.getAttribute('data-session-id'))
+    expect(restored).toEqual(['w2:p3'])
+  })
+})
+
+describe('Lane C Polish: Transcript kind filter & Markdown summary copy', () => {
+  function setup(transcript: MiraTranscript) {
+    const mockFetch = (async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url.endsWith('/api/v1/mira/sessions')) {
+        return jsonResponse(makeDiscovery([makeSession({ id: 'w1:p1', attention: 'working' })]))
+      }
+      if (url.includes('/transcript')) return jsonResponse(transcript)
+      return jsonResponse({}, 404)
+    }) as unknown as typeof fetch
+    return mockFetch
+  }
+
+  it('filters transcript steps by kind (Read / Edit / Bash / Prompt) with counts and an honest empty state', async () => {
+    const transcript = makeTranscript({
+      session_id: 'w1:p1',
+      attention: 'working',
+      awaiting_input: false,
+      active_prompt: undefined,
+      steps: [
+        { id: 's1', kind: 'read_files', label: 'Read 1 file', detail: 'a.ts', files: ['a.ts'] },
+        { id: 's2', kind: 'read_files', label: 'Read 1 file', detail: 'b.ts', files: ['b.ts'] },
+        { id: 's3', kind: 'edited_files', label: 'Edited c.ts', detail: 'c.ts', files: ['c.ts'] },
+        { id: 's4', kind: 'command', label: 'bun test', detail: 'bun test', command: 'bun test', exit_code: 0 },
+        { id: 's5', kind: 'message', label: 'assistant', detail: 'done' },
+      ],
+    })
+    const { container, getByTestId, queryByTestId } = render(
+      <HerdrWorkspace fetchImpl={setup(transcript)} search="" />,
+    )
+    await waitFor(() => {
+      expect(container.querySelectorAll('[data-testid="herdr-step"]').length).toBe(3)
+    })
+
+    expect(getByTestId('herdr-kind-count-read').textContent).toBe('1')
+    expect(getByTestId('herdr-kind-count-edit').textContent).toBe('1')
+    expect(getByTestId('herdr-kind-count-bash').textContent).toBe('1')
+    // The 'message' step (assistant/user text, not a tool call) lives in the Prompt bucket by design
+    expect(getByTestId('herdr-kind-count-prompt').textContent).toBe('1')
+
+    fireEvent.click(getByTestId('herdr-kind-read'))
+    const reads = Array.from(container.querySelectorAll('[data-testid="herdr-step"]'))
+    expect(reads.length).toBe(1)
+    expect(reads[0]?.getAttribute('data-step-kind')).toBe('read_files')
+
+    fireEvent.click(getByTestId('herdr-kind-bash'))
+    expect(container.querySelectorAll('[data-testid="herdr-step"]').length).toBe(1)
+    expect(container.querySelector('[data-testid="herdr-step"]')?.getAttribute('data-step-kind')).toBe('command')
+
+    fireEvent.click(getByTestId('herdr-kind-prompt'))
+    // 'message' steps render as dedicated herdr-message cards (existing behavior), not herdr-step rows
+    expect(container.querySelectorAll('[data-testid="herdr-step"]').length).toBe(0)
+    expect(getByTestId('herdr-message').textContent).toContain('done')
+
+    // Back to All restores every merged step
+    fireEvent.click(getByTestId('herdr-kind-all'))
+    expect(container.querySelectorAll('[data-testid="herdr-step"]').length).toBe(3)
+    expect(queryByTestId('herdr-transcript-filtered-empty')).toBeNull()
+  })
+
+  it('shows the honest filtered-empty state when a kind filter matches zero steps', async () => {
+    // Default makeTranscript has read/edit/cli_prompt steps but NO command step
+    const { container, getByTestId } = render(
+      <HerdrWorkspace fetchImpl={setup(makeTranscript({ session_id: 'w1:p1', attention: 'working', awaiting_input: false, active_prompt: undefined }))} search="" />,
+    )
+    await waitFor(() => {
+      // read-group + edit-group + the cli_prompt step (active_prompt cleared) = 3 step rows
+      expect(container.querySelectorAll('[data-testid="herdr-step"]').length).toBe(3)
+    })
+    expect(getByTestId('herdr-kind-count-bash').textContent).toBe('0')
+
+    fireEvent.click(getByTestId('herdr-kind-bash'))
+    expect(container.querySelectorAll('[data-testid="herdr-step"]').length).toBe(0)
+    expect(getByTestId('herdr-transcript-filtered-empty').textContent).toContain('没有该类型')
+
+    fireEvent.click(getByTestId('herdr-kind-all'))
+    expect(container.querySelectorAll('[data-testid="herdr-step"]').length).toBe(3)
+  })
+
+  it('copies a Markdown transcript summary to the clipboard and reflects success on the button', async () => {
+    let clip = ''
+    const writeText = (async (t: string) => {
+      clip = t
+    }) as unknown as typeof navigator.clipboard.writeText
+    Object.defineProperty(globalThis.navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    })
+
+    const transcript = makeTranscript({
+      session_id: 'w1:p1',
+      attention: 'working',
+      awaiting_input: false,
+      active_prompt: undefined,
+    })
+    const { getByTestId } = render(<HerdrWorkspace fetchImpl={setup(transcript)} search="" />)
+    await waitFor(() => {
+      expect(getByTestId('herdr-copy-summary')).toBeTruthy()
+    })
+
+    fireEvent.click(getByTestId('herdr-copy-summary'))
+    await waitFor(() => {
+      expect(getByTestId('herdr-copy-summary').getAttribute('data-copied')).toBe('true')
+    })
+    expect(getByTestId('herdr-copy-summary').textContent).toContain('已复制')
+
+    expect(clip).toContain('# Herdr 转录摘要：w1:p1')
+    expect(clip).toContain('| Read |')
+    expect(clip).toContain('| Edit |')
+    expect(clip).toContain('apps/web/src/app/api-transport.ts')
+    expect(clip).toContain('40ms')
+  })
+})
+
+describe('Lane C Polish: Steer slash-command chips & autocomplete', () => {
+  it('inserts a slash command from a chip and autocompletes a partial "/" with keyboard navigation', async () => {
+    const replyBodies: unknown[] = []
+    const mockFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url.endsWith('/api/v1/mira/sessions')) {
+        return jsonResponse(makeDiscovery([makeSession({ id: 'w1:p1', attention: 'working' })]))
+      }
+      if (url.includes('/transcript')) {
+        return jsonResponse(makeTranscript({ session_id: 'w1:p1', attention: 'working', awaiting_input: false, active_prompt: undefined }))
+      }
+      if (url.includes('/reply')) {
+        replyBodies.push(init?.body ? JSON.parse(String(init.body)) : undefined)
+        return jsonResponse({ schema: 'lares.mira_reply.v1', session_id: 'w1:p1', ok: true, mode: 'text', sent: '/compact' })
+      }
+      return jsonResponse({}, 404)
+    }) as unknown as typeof fetch
+
+    const { getByTestId, queryByTestId } = render(<HerdrWorkspace fetchImpl={mockFetch} search="" />)
+    await waitFor(() => {
+      expect(getByTestId('herdr-slash-chips')).toBeTruthy()
+    })
+
+    const input = getByTestId('herdr-text-reply-input') as HTMLInputElement
+
+    // All 5 quick chips present
+    for (const id of ['compact', 'handoff', 'btw', 'diff', 'test']) {
+      expect(getByTestId(`herdr-slash-chip-${id}`)).toBeTruthy()
+    }
+
+    // Chip click inserts the command token
+    fireEvent.click(getByTestId('herdr-slash-chip-diff'))
+    expect(input.value).toBe('/diff ')
+
+    // Partial typing opens the autocomplete list; no submit happens on partial
+    await typeInto(input, '/co')
+    expect(getByTestId('herdr-slash-suggestions')).toBeTruthy()
+    expect(getByTestId('herdr-slash-suggestion-compact')).toBeTruthy()
+    expect(queryByTestId('herdr-slash-suggestion-diff')).toBeNull()
+
+    // Arrow keys + Enter accepts the highlighted completion instead of submitting
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(input.value).toBe('/compact ')
+    expect(replyBodies.length).toBe(0)
+
+    // Submitting the completed command sends exactly that text
+    fireEvent.submit(getByTestId('herdr-text-reply-form'))
+    await waitFor(() => {
+      expect(replyBodies.length).toBe(1)
+    })
+    expect(replyBodies[0]).toEqual({ text: '/compact' })
+  })
+})
+

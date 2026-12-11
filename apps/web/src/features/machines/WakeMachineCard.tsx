@@ -3,6 +3,7 @@ import { Power } from 'lucide-react'
 import { RemoteMachineWakeRequestSchema, type RemoteMachineWakeRequest } from '@pa/contracts'
 import { apiRequest, type ApiErrorView } from '../../app/api-transport'
 import { InlineError, StatusPill } from '../../primitives'
+import { buildWolMagicPacketHex } from './machines-actions'
 
 export const WAKE_DEVICE_ENDPOINT = '/mira/devices/wake'
 
@@ -42,6 +43,7 @@ export function WakeMachineCard({
   const [submitting, setSubmitting] = useState(false)
   const [result, setResult] = useState<WakeDispatchResponse | null>(null)
   const [error, setError] = useState<ApiErrorView | null>(null)
+  const wolPreview = method === 'wol' ? buildWolMagicPacketHex(macAddress) : null
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
@@ -143,6 +145,28 @@ export function WakeMachineCard({
               placeholder="aa:bb:cc:dd:ee:ff"
               className="h-8 rounded-md border border-border bg-surface-sunken px-2.5 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
+            {/* Live WoL magic-packet hex preview (6×FF + 16×MAC = 102 bytes) */}
+            {macAddress.trim() ? (
+              wolPreview ? (
+                <div
+                  data-testid="wol-packet-preview"
+                  data-bytes={wolPreview.bytes}
+                  className="flex flex-col gap-1 rounded-md border border-hairline bg-surface-sunken px-2.5 py-2"
+                >
+                  <div className="flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                    <span className="font-medium text-foreground">魔术包预览</span>
+                    <span className="font-mono">{wolPreview.bytes} bytes · UDP :9</span>
+                  </div>
+                  <pre className="overflow-x-auto font-mono text-[11px] leading-4 text-foreground">
+                    {wolPreview.lines.join('\n')}
+                  </pre>
+                </div>
+              ) : (
+                <p data-testid="wol-packet-invalid" className="text-[11px] text-warning">
+                  MAC 地址需为 12 位十六进制（如 aa:bb:cc:dd:ee:ff）才能生成魔术包。
+                </p>
+              )
+            ) : null}
           </div>
         ) : null}
 

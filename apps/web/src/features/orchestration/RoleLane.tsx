@@ -1,11 +1,13 @@
 import { useState } from 'react'
 import {
   ArrowRightLeft,
+  ChevronDown,
   ChevronRight,
   GitBranch,
   Layers,
   Plus,
   RefreshCw,
+  Wrench,
 } from 'lucide-react'
 import { StatusPill, type SemanticStatus } from '../../primitives'
 import {
@@ -63,8 +65,14 @@ function toSemanticStatus(status: ExtendedSubagentStatus): {
 export interface RoleLaneProps {
   lane: RoleLaneId
   nodes: readonly OrchestrationSubagent[]
+  /** Unfiltered count for this lane (differs from `nodes.length` while a tree filter is active). */
+  totalCount?: number
+  collapsed?: boolean
+  onToggleCollapsed?: () => void
   selectedNodeId: string | null
   onSelectNode: (id: string) => void
+  /** Opens the tool-trace detail view for a node (also selects it). */
+  onShowToolTrace?: (id: string) => void
   onSteer: (id: string, text: string) => Promise<boolean> | void
   onHandleNeedsYou: (id: string) => Promise<boolean> | void
   onViewResult: (id: string) => void
@@ -77,8 +85,12 @@ export interface RoleLaneProps {
 export function RoleLane({
   lane,
   nodes,
+  totalCount,
+  collapsed = false,
+  onToggleCollapsed,
   selectedNodeId,
   onSelectNode,
+  onShowToolTrace,
   onSteer,
   onHandleNeedsYou,
   onViewResult,
@@ -94,6 +106,8 @@ export function RoleLane({
   const [swapModel, setSwapModel] = useState('')
   const [swapReason, setSwapReason] = useState('升级模型继续推理')
   const [expandedResultId, setExpandedResultId] = useState<string | null>(null)
+  const shownCount = totalCount ?? nodes.length
+  const isFiltered = typeof totalCount === 'number' && totalCount !== nodes.length
 
   const handlePrimaryClick = (node: OrchestrationSubagent) => {
     const action = getPrimaryActionForStatus(node.status)
@@ -121,6 +135,7 @@ export function RoleLane({
   return (
     <section
       data-testid={`role-lane-${lane}`}
+      data-collapsed={collapsed ? 'true' : 'false'}
       aria-label={`${meta.title} 泳道`}
       className="flex flex-col gap-2.5 rounded-lg border border-hairline bg-card p-3.5 shadow-hud-float"
     >
@@ -134,17 +149,41 @@ export function RoleLane({
             <p className="truncate text-xs text-muted-foreground">{meta.subtitle}</p>
           </div>
         </div>
-        <span
-          data-testid={`role-lane-count-${lane}`}
-          className="rounded-md bg-surface-raised px-2 py-0.5 font-mono text-xs text-muted-foreground"
-        >
-          {nodes.length}
-        </span>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <span
+            data-testid={`role-lane-count-${lane}`}
+            className="rounded-md bg-surface-raised px-2 py-0.5 font-mono text-xs text-muted-foreground"
+          >
+            {shownCount}
+          </span>
+          {onToggleCollapsed ? (
+            <button
+              type="button"
+              data-testid={`role-lane-toggle-${lane}`}
+              aria-expanded={!collapsed}
+              aria-label={collapsed ? `展开 ${meta.title} 泳道` : `折叠 ${meta.title} 泳道`}
+              onClick={onToggleCollapsed}
+              className="inline-flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground hover:bg-control-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {collapsed ? (
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              ) : (
+                <ChevronDown className="h-4 w-4" aria-hidden="true" />
+              )}
+            </button>
+          ) : null}
+        </div>
       </header>
 
-      {nodes.length === 0 ? (
+      {collapsed ? (
+        <p className="rounded-md bg-surface-sunken px-3 py-2 text-xs text-muted-foreground">
+          泳道已折叠（{shownCount} 个子代理）。
+        </p>
+      ) : nodes.length === 0 ? (
         <p className="rounded-md bg-surface-sunken px-3 py-3 text-xs text-muted-foreground">
-          当前 {meta.title} 泳道暂无子代理。
+          {isFiltered
+            ? `当前筛选下 ${meta.title} 泳道没有匹配的子代理（共 ${shownCount} 个）。`
+            : `当前 ${meta.title} 泳道暂无子代理。`}
         </p>
       ) : (
         <ul className="flex flex-col gap-2" role="list">
@@ -236,6 +275,20 @@ export function RoleLane({
                       >
                         <ArrowRightLeft className="h-3 w-3" aria-hidden="true" />
                         <span>换模</span>
+                      </button>
+                    ) : null}
+
+                    {onShowToolTrace ? (
+                      <button
+                        type="button"
+                        data-testid={`subagent-tool-trace-${node.id}`}
+                        onClick={() => onShowToolTrace(node.id)}
+                        title="查看工具轨迹与内联 Steer"
+                        aria-label={`查看 ${node.id} 工具轨迹`}
+                        className="inline-flex h-7 items-center gap-1 rounded-md border border-hairline bg-control px-2 text-xs text-muted-foreground hover:bg-control-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        <Wrench className="h-3 w-3" aria-hidden="true" />
+                        <span>轨迹</span>
                       </button>
                     ) : null}
 
