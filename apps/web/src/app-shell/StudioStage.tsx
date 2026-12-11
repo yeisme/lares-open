@@ -1,6 +1,8 @@
+import { lazy, Suspense } from 'react'
 import { AGENT_RUNTIME_IDS } from '@pa/contracts'
 import { PanelRight, ShieldCheck } from 'lucide-react'
 import { appStore, useAppState, type NavId, type ToolId } from '../app/app-store'
+import { isExplicitMockMode } from '../app/api-transport'
 import { getControlPlaneStream } from '../app/control-plane-stream'
 import { runLiveBootstrap } from '../app/live-bootstrap'
 import {
@@ -12,6 +14,24 @@ import {
   UnknownState,
 } from '../primitives'
 import type { ViewportTier } from './useViewportTier'
+
+const LazyHerdrWorkspace = lazy(() => import('../features/herdr').then((m) => ({ default: m.HerdrWorkspace })))
+const LazyOrchestrationWorkspace = lazy(() => import('../features/orchestration').then((m) => ({ default: m.OrchestrationWorkspace })))
+const LazyBtwSheet = lazy(() => import('../features/orchestration').then((m) => ({ default: m.BtwSheet })))
+const LazyQuotaPanel = lazy(() => import('../features/quota').then((m) => ({ default: m.QuotaPanel })))
+const LazyMachinesWorkspace = lazy(() => import('../features/machines').then((m) => ({ default: m.MachinesWorkspace })))
+const LazyIdeWorkbench = lazy(() => import('../features/ide').then((m) => ({ default: m.IdeWorkbench })))
+const LazyGitWorkbench = lazy(() => import('../features/git').then((m) => ({ default: m.GitWorkbench })))
+const LazyRichDocumentStudio = lazy(() => import('../features/studio').then((m) => ({ default: m.RichDocumentStudio })))
+const LazyMediaWorkbench = lazy(() => import('../features/media').then((m) => ({ default: m.MediaWorkbench })))
+
+function WorkspaceLoading({ label }: { label: string }) {
+  return (
+    <div className="rounded-lg border border-hairline bg-card p-6 text-meta text-muted-foreground shadow-hud-float">
+      正在按需加载 {label}...
+    </div>
+  )
+}
 
 const NAV_META: Record<NavId, { title: string; subtitle: string }> = {
   inbox: { title: '收件箱', subtitle: '待处理审批、注意力分诊与运行通知' },
@@ -108,7 +128,7 @@ export function StudioStage({ tier }: StudioStageProps) {
         </div>
       </header>
 
-      {connectionState === 'reconcile_required' || (!bootstrap && !bootstrapLoading && bootstrapError) ? (
+      {!isExplicitMockMode() && (connectionState === 'reconcile_required' || (!bootstrap && !bootstrapLoading && bootstrapError)) ? (
         <EmptyLiveState
           title={connectionState === 'reconcile_required' ? '控制面需要重新对账' : '控制面不可用'}
           description="当前为严格 Fail-Closed 实时模式，不会展示任何模拟 Agent、虚假 Git 变更或归零配额。"
@@ -116,6 +136,21 @@ export function StudioStage({ tier }: StudioStageProps) {
           reconcileReason={reconcileReason}
           onRetry={handleReconnect}
         />
+      ) : surface.kind === 'tool' ? (
+        <Suspense fallback={<WorkspaceLoading label={TOOL_META[surface.tool].title} />}>
+          {surface.tool === 'herdr' ? <LazyHerdrWorkspace /> : null}
+          {surface.tool === 'swarm' ? <LazyOrchestrationWorkspace /> : null}
+          {surface.tool === 'quota' ? <LazyQuotaPanel /> : null}
+          {surface.tool === 'machines' ? <LazyMachinesWorkspace /> : null}
+          {surface.tool === 'ide' ? <LazyIdeWorkbench /> : null}
+          {surface.tool === 'git' ? <LazyGitWorkbench /> : null}
+          {surface.tool === 'studio' ? <LazyRichDocumentStudio /> : null}
+          {surface.tool === 'media' ? <LazyMediaWorkbench /> : null}
+        </Suspense>
+      ) : surface.kind === 'fleet' ? (
+        <Suspense fallback={<WorkspaceLoading label="Herdr 节点" />}>
+          {tier === 'mobile' ? <LazyMachinesWorkspace /> : <LazyHerdrWorkspace />}
+        </Suspense>
       ) : bootstrapLoading && !bootstrap ? (
         <section
           data-testid="bootstrap-loading"
@@ -211,6 +246,9 @@ export function StudioStage({ tier }: StudioStageProps) {
           </section>
         </div>
       ) : null}
+      <Suspense fallback={null}>
+        <LazyBtwSheet />
+      </Suspense>
     </div>
   )
 }

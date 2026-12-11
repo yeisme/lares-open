@@ -42,7 +42,7 @@ export function StatusPill({ status, label, className = '' }: StatusPillProps) {
   return (
     <span
       data-status={status}
-      className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-medium leading-4 ${spec.toneClass} ${className}`}
+      className={`inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium leading-4 ${spec.toneClass} ${className}`}
     >
       <span aria-hidden="true" className="font-mono text-xs">
         {spec.shape}
