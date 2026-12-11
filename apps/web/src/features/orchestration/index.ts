@@ -6,6 +6,8 @@ export { SubagentTree } from './SubagentTree'
 export type { SubagentTreeProps } from './SubagentTree'
 export { RoleLane, getPrimaryActionForStatus, ROLE_LANE_META } from './RoleLane'
 export type { RoleLaneProps, PrimaryActionSpec } from './RoleLane'
+export { SubagentToolTrace } from './SubagentToolTrace'
+export type { SubagentToolTraceProps } from './SubagentToolTrace'
 export { NativeSwarmBoard } from './NativeSwarmBoard'
 export type { NativeSwarmBoardProps } from './NativeSwarmBoard'
 export { ContextXRay } from './ContextXRay'
@@ -21,7 +23,16 @@ export {
   ROLE_LANE_ORDER,
   RUNTIME_DISPLAY_NAMES,
   SWARM_UNSUPPORTED_COPY,
+  SWARM_MESSAGE_FILTERS,
+  TREE_STATUS_FILTERS,
+  BTW_RING_SIZE,
+  buildToolTrace,
+  estimateCompactSavings,
   isReconcileOnlyStatus,
+  matchesSwarmMessageFilter,
+  matchesTreeSearch,
+  matchesTreeStatusFilter,
+  pushBtwRing,
   resolveRoleLane,
   subagentStore,
   useOrchestrationState,
@@ -39,5 +50,8 @@ export type {
   RewindRecord,
   RoleLaneId,
   SpawnSubagentInput,
+  SwarmMessageFilterKind,
   SwarmValidationView,
+  ToolTraceEntry,
+  TreeStatusFilter,
 } from './subagent-store'

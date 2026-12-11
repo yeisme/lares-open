@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, ListOrdered, Play, Plus, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Flag, ListOrdered, Play, Plus, Trash2 } from 'lucide-react'
 import { subagentStore, useOrchestrationState } from './subagent-store'
 
 export interface PromptQueueProps {
@@ -98,6 +98,21 @@ export function PromptQueue({ className = '' }: PromptQueueProps) {
                 <span className="truncate text-foreground">{item.text}</span>
               </div>
               <div className="flex shrink-0 items-center gap-1">
+                <button
+                  type="button"
+                  data-testid={`prompt-queue-priority-${item.id}`}
+                  aria-pressed={item.priority === 'high'}
+                  aria-label={item.priority === 'high' ? '切换为普通优先级' : '切换为高优先级'}
+                  title={item.priority === 'high' ? '高优：点击切回普通' : '普通：点击设为高优'}
+                  onClick={() => subagentStore.toggleQueuedPromptPriority(item.id)}
+                  className={`inline-flex h-6 w-6 items-center justify-center rounded-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    item.priority === 'high'
+                      ? 'bg-brand-soft text-brand hover:bg-selected'
+                      : 'text-muted-foreground hover:bg-control-hover hover:text-foreground'
+                  }`}
+                >
+                  <Flag className="h-3 w-3" aria-hidden="true" />
+                </button>
                 <button
                   type="button"
                   aria-label="上移"

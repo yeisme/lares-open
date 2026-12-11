@@ -17,6 +17,40 @@ export type HerdrAgentStatus = 'idle' | 'working' | 'blocked' | 'done' | 'unknow
 export type MiraSessionAttention = 'needs_you' | 'working' | 'settled'
 export type HerdrUnavailableReason = 'not_installed' | 'unavailable' | 'invalid_output'
 
+/** Runtime filter pills for the Herdr session list. `all` keeps every runtime visible. */
+export const HERDR_RUNTIME_FILTERS = ['all', 'claude', 'codex', 'agy', 'pi', 'kimi'] as const
+export type HerdrRuntimeFilter = (typeof HERDR_RUNTIME_FILTERS)[number]
+
+const RUNTIME_FILTER_LABELS: Record<HerdrRuntimeFilter, string> = {
+  all: 'All',
+  claude: 'Claude',
+  codex: 'Codex',
+  agy: 'AGY',
+  pi: 'Pi',
+  kimi: 'Kimi',
+}
+
+/** Canonical runtime key derived from a session's `agent` id (falls back to display label). */
+export function herdrRuntimeKeyOf(session: Pick<MiraHerdrSession, 'agent' | 'display_agent'>): string {
+  return (session.agent ?? session.display_agent ?? '').trim().toLowerCase()
+}
+
+/**
+ * Resolves a session to one of the runtime filter buckets, or `null` when it matches none
+ * (such sessions stay visible only under the `All` pill — never silently dropped).
+ */
+export function herdrRuntimeBucketOf(
+  session: Pick<MiraHerdrSession, 'agent' | 'display_agent'>,
+): Exclude<HerdrRuntimeFilter, 'all'> | null {
+  const key = herdrRuntimeKeyOf(session)
+  if (!key) return null
+  for (const filter of HERDR_RUNTIME_FILTERS) {
+    if (filter === 'all') continue
+    if (key === filter || key.startsWith(`${filter}_`) || key.includes(filter)) return filter
+  }
+  return null
+}
+
 export const MiraHerdrSessionSchema = z.object({
   schema: z.literal('lares.mira_session.v1'),
   id: z.string().min(1),
@@ -145,6 +179,12 @@ export interface HerdrState {
   replyGuardNotice: ReplyGuardNotice | null
   lastReply: MiraReplyResult | null
   terminalFlipped: boolean
+  /** Free-text search across title / workspace / cwd / id / agent. */
+  searchQuery: string
+  /** Active runtime filter pill. */
+  runtimeFilter: HerdrRuntimeFilter
+  /** Session ids pinned to the top of the list (most recently pinned first). */
+  pinnedSessionIds: readonly string[]
 }
 
 const ATTENTION_RANK: Record<MiraSessionAttention, number> = {
@@ -166,6 +206,54 @@ export function sortHerdrSessions(list: readonly MiraHerdrSession[]): MiraHerdrS
       y.revision - x.revision ||
       x.id.localeCompare(y.id),
   )
+}
+
+/**
+ * Pinned-first ordering on top of the strict attention sort. Pinned sessions keep their
+ * relative recency (most recently pinned first); unpinned sessions follow in strict order.
+ */
+export function applyHerdrPinnedFirst(
+  sorted: readonly MiraHerdrSession[],
+  pinnedSessionIds: readonly string[],
+): MiraHerdrSession[] {
+  if (pinnedSessionIds.length === 0) return [...sorted]
+  const rankOf = new Map<string, number>()
+  pinnedSessionIds.forEach((id, idx) => {
+    // Lower index = pinned more recently = shown first
+    rankOf.set(id, pinnedSessionIds.length - idx)
+  })
+  const pinned: MiraHerdrSession[] = []
+  const rest: MiraHerdrSession[] = []
+  for (const session of sorted) {
+    if (rankOf.has(session.id)) pinned.push(session)
+    else rest.push(session)
+  }
+  pinned.sort((x, y) => (rankOf.get(y.id) ?? 0) - (rankOf.get(x.id) ?? 0))
+  return [...pinned, ...rest]
+}
+
+/** Case-insensitive substring search across the session fields users actually scan. */
+export function matchesHerdrSearch(
+  session: MiraHerdrSession,
+  query: string,
+): boolean {
+  const needle = query.trim().toLowerCase()
+  if (!needle) return true
+  const haystack = [
+    session.title,
+    session.workspace_label ?? '',
+    session.cwd_label ?? '',
+    session.id,
+    session.display_agent,
+    session.agent ?? '',
+  ]
+    .join('\n')
+    .toLowerCase()
+  return haystack.includes(needle)
+}
+
+export function herdrRuntimeFilterLabel(filter: HerdrRuntimeFilter): string {
+  return RUNTIME_FILTER_LABELS[filter]
 }
 
 export function workspaceKeyOf(session: MiraHerdrSession): string {
@@ -214,13 +302,62 @@ function buildMockDiscovery(): HerdrDiscovery {
       title: 'docs-sync',
       workspace_label: 'docs',
       cwd_label: 'docs',
+      status: 'working',
+      attention: 'working',
+      focused: false,
+      interactive_ready: false,
+      revision: 3,
+      state_change_seq: 24,
+      named: true,
+    },
+    {
+      schema: 'lares.mira_session.v1',
+      id: 'w3:p1',
+      agent: 'agy',
+      display_agent: 'Antigravity',
+      title: 'quota-table-polish',
+      workspace_label: 'lares',
+      cwd_label: 'apps/web',
+      status: 'working',
+      attention: 'working',
+      focused: false,
+      interactive_ready: false,
+      revision: 5,
+      state_change_seq: 20,
+      named: true,
+    },
+    {
+      schema: 'lares.mira_session.v1',
+      id: 'w4:p1',
+      agent: 'kimi',
+      display_agent: 'Kimi Code',
+      title: 'translate-release-notes',
+      workspace_label: 'docs',
+      cwd_label: 'docs',
+      status: 'done',
+      attention: 'settled',
+      focused: false,
+      interactive_ready: false,
+      revision: 2,
+      state_change_seq: 18,
+      completion_seq: 18,
+      named: true,
+    },
+    {
+      schema: 'lares.mira_session.v1',
+      id: 'w2:p2',
+      agent: 'pi',
+      display_agent: 'Pi',
+      title: 'fix-flaky-workspace-test',
+      workspace_label: 'docs',
+      cwd_label: 'docs',
       status: 'done',
       attention: 'settled',
       focused: false,
       interactive_ready: false,
       revision: 1,
-      state_change_seq: 12,
-      completion_seq: 12,
+      state_change_seq: 8,
+      completion_seq: 8,
       named: true,
     },
   ])
@@ -229,7 +366,12 @@ function buildMockDiscovery(): HerdrDiscovery {
     available: true,
     machine_ref: 'local',
     generated_at: new Date().toISOString(),
-    counts: { needs_you: 1, working: 1, settled: 1, total: 3 },
+    counts: {
+      needs_you: sessions.filter((s) => s.attention === 'needs_you').length,
+      working: sessions.filter((s) => s.attention === 'working').length,
+      settled: sessions.filter((s) => s.attention === 'settled').length,
+      total: sessions.length,
+    },
     sessions,
   }
 }
@@ -314,6 +456,9 @@ function createInitialState(): HerdrState {
     replyGuardNotice: null,
     lastReply: null,
     terminalFlipped: false,
+    searchQuery: '',
+    runtimeFilter: 'all',
+    pinnedSessionIds: [],
   }
 }
 
@@ -384,6 +529,26 @@ class HerdrStore {
     this.setState((prev) => ({ ...prev, workspaceFilter: workspace }))
   }
 
+  setSearchQuery(query: string): void {
+    this.setState((prev) => (prev.searchQuery === query ? prev : { ...prev, searchQuery: query }))
+  }
+
+  setRuntimeFilter(filter: HerdrRuntimeFilter): void {
+    this.setState((prev) =>
+      prev.runtimeFilter === filter ? prev : { ...prev, runtimeFilter: filter },
+    )
+  }
+
+  /** Pin/unpin a session. Pinned sessions float to the very top across all attention buckets. */
+  togglePinnedSession(sessionId: string): void {
+    this.setState((prev) => {
+      const pinned = prev.pinnedSessionIds.includes(sessionId)
+        ? prev.pinnedSessionIds.filter((id) => id !== sessionId)
+        : [sessionId, ...prev.pinnedSessionIds]
+      return { ...prev, pinnedSessionIds: pinned }
+    })
+  }
+
   selectSession(sessionId: string | null): void {
     this.setState((prev) => ({
       ...prev,
@@ -421,6 +586,9 @@ class HerdrStore {
       this.setState((prev) => {
         const hasCurrent =
           prev.selectedSessionId !== null && sorted.some((s) => s.id === prev.selectedSessionId)
+        // Drop pins whose session no longer exists so stale ids never linger in state.
+        const liveIds = new Set(sorted.map((s) => s.id))
+        const pinnedSessionIds = prev.pinnedSessionIds.filter((id) => liveIds.has(id))
         return {
           ...prev,
           available: res.data.available,
@@ -430,6 +598,7 @@ class HerdrStore {
           sessionsLoading: false,
           sessionsError: null,
           selectedSessionId: hasCurrent ? prev.selectedSessionId : (sorted[0]?.id ?? null),
+          pinnedSessionIds,
         }
       })
       return { ok: true, data: { ...res.data, sessions: sorted }, status: res.status }

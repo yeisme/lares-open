@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, GitFork, Send, ShieldCheck, Sparkles, X } from 'lucide-react'
+import { ArrowUpRight, Eraser, GitFork, History, Send, ShieldCheck, Sparkles, X } from 'lucide-react'
 import { InlineError, Keycap } from '../../primitives'
-import { subagentStore, useOrchestrationState } from './subagent-store'
+import {
+  BTW_RING_SIZE,
+  subagentStore,
+  useOrchestrationState,
+} from './subagent-store'
 
 export interface BtwSheetProps {
   /** Optional controlled open state; defaults to store `btwOpen`. */
@@ -105,6 +109,30 @@ export function BtwSheet({
           </div>
 
           <div className="flex items-center gap-2">
+            <span
+              data-testid="btw-ring-occupancy"
+              title={`/btw 环形缓冲：仅保留最近 ${BTW_RING_SIZE} 条，更早的自动消散`}
+              className="inline-flex items-center gap-1 rounded-md border border-hairline bg-surface-raised px-2 py-0.5 font-mono text-[11px] text-muted-foreground"
+            >
+              <History className="h-3 w-3" aria-hidden="true" />
+              ring {btwHistory.length}/{BTW_RING_SIZE}
+            </span>
+            {btwHistory.length > 0 ? (
+              <button
+                type="button"
+                data-testid="btw-clear-history"
+                aria-label="清空 /btw 历史"
+                title="清空全部旁路速问记录"
+                onClick={() => {
+                  subagentStore.clearBtwHistory()
+                  setFeedback('已清空 /btw 环形历史。')
+                }}
+                className="inline-flex h-7 items-center gap-1 rounded-md border border-hairline bg-control px-2 text-xs font-medium text-foreground hover:bg-control-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <Eraser className="h-3 w-3" aria-hidden="true" />
+                <span>清空</span>
+              </button>
+            ) : null}
             <Keycap>⌘/</Keycap>
             <button
               type="button"
@@ -170,12 +198,15 @@ export function BtwSheet({
         <div className="flex max-h-80 flex-col gap-2.5 overflow-y-auto">
           {btwHistory.length === 0 ? (
             <p className="rounded-md bg-surface-sunken px-3.5 py-4 text-center text-xs text-muted-foreground">
-              暂无旁路问答。按 <span className="font-mono">⌘/</span> 随时唤起或关闭。
+              {subagentStore.getSnapshot().btwRingCleared
+                ? `环形历史已清空。仅保留最近 ${BTW_RING_SIZE} 条速答，更早的已自动消散。`
+                : '暂无旁路问答。按 ⌘/ 随时唤起或关闭。'}
             </p>
           ) : (
-            btwHistory.map((item) => (
+            btwHistory.map((item, idx) => (
               <article
                 key={item.btw_id}
+                data-ring-index={idx}
                 data-testid={`btw-item-${item.btw_id}`}
                 data-pollutes-main-context={String(item.pollutes_main_context)}
                 className="flex flex-col gap-2 rounded-md border border-hairline bg-surface-raised p-3"
@@ -199,6 +230,18 @@ export function BtwSheet({
                 </p>
 
                 <div className="flex flex-wrap items-center justify-end gap-2 border-t border-hairline pt-2">
+                  <button
+                    type="button"
+                    data-testid={`btw-reopen-${item.btw_id}`}
+                      onClick={() => {
+                      setQuestion(item.question)
+                      setFeedback(`已回填第 ${idx + 1} 条提问，可编辑后重问。`)
+                    }}
+                    className="inline-flex h-7 items-center gap-1 rounded-md border border-hairline bg-control px-2.5 text-xs font-medium text-foreground hover:bg-control-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <History className="h-3 w-3" aria-hidden="true" />
+                    <span>重新打开</span>
+                  </button>
                   <button
                     type="button"
                     data-testid={`btw-insert-main-${item.btw_id}`}

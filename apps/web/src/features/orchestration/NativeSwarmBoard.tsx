@@ -1,17 +1,26 @@
-import { useState } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import {
   AGENT_RUNTIME_IDS,
   supportsNativeSwarm,
   type AgentRuntimeId,
 } from '@pa/contracts'
-import { Check, GitFork, Lock, Network, Play, X } from 'lucide-react'
+import { AtSign, Check, GitFork, Lock, Network, Play, Send, X } from 'lucide-react'
 import { InlineError, StatusPill } from '../../primitives'
 import {
   RUNTIME_DISPLAY_NAMES,
+  SWARM_MESSAGE_FILTERS,
   SWARM_UNSUPPORTED_COPY,
+  matchesSwarmMessageFilter,
   subagentStore,
   useOrchestrationState,
+  type SwarmMessageFilterKind,
 } from './subagent-store'
+
+const MESSAGE_FILTER_LABELS: Record<SwarmMessageFilterKind, string> = {
+  all: 'All',
+  mention: '@mention',
+  worker: 'worker',
+}
 
 export interface NativeSwarmBoardProps {
   onFocusSubagentTree?: () => void
@@ -26,9 +35,22 @@ export function NativeSwarmBoard({
   const swarmBoard = useOrchestrationState((s) => s.swarmBoard)
   const swarmLoading = useOrchestrationState((s) => s.swarmLoading)
   const swarmError = useOrchestrationState((s) => s.swarmError)
+  const swarmMessageFilter = useOrchestrationState((s) => s.swarmMessageFilter)
   const [title, setTitle] = useState('M4 协作群集')
+  const [draft, setDraft] = useState('')
+  const [draftTo, setDraftTo] = useState('all')
+  const [posting, setPosting] = useState(false)
+  const [postFeedback, setPostFeedback] = useState<string | null>(null)
 
   const isSwarmCapable = supportsNativeSwarm(activeRuntime)
+
+  const filteredMessages = useMemo(
+    () =>
+      (swarmBoard?.messages ?? []).filter((msg) =>
+        matchesSwarmMessageFilter(msg, swarmMessageFilter),
+      ),
+    [swarmBoard, swarmMessageFilter],
+  )
 
   const handleSelectRuntime = (runtime: AgentRuntimeId) => {
     subagentStore.setActiveRuntime(runtime)
@@ -37,6 +59,23 @@ export function NativeSwarmBoard({
   const handleLaunch = () => {
     if (!isSwarmCapable) return
     void subagentStore.launchSwarm(activeRuntime, title)
+  }
+
+  const handlePostMessage = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    if (!isSwarmCapable) return
+    setPosting(true)
+    setPostFeedback(null)
+    const res = await subagentStore.postSwarmMessage(draft, draftTo)
+    setPosting(false)
+    if (res.ok) {
+      setDraft('')
+      setPostFeedback(`已发布 #${res.seq}（不污染主转录）。`)
+    } else if (res.reason === 'unsupported_runtime') {
+      setPostFeedback(SWARM_UNSUPPORTED_COPY)
+    } else if (res.reason === 'no_active_board') {
+      setPostFeedback('没有活跃的群集面板，请先启动 Native Swarm。')
+    }
   }
 
   return (
@@ -238,12 +277,130 @@ export function NativeSwarmBoard({
               ))}
             </div>
             {swarmBoard.messages.length > 0 ? (
-              <div className="flex flex-col gap-1 border-t border-hairline pt-2 font-mono text-[11px] text-muted-foreground">
-                {swarmBoard.messages.map((msg) => (
-                  <div key={msg.seq}>
-                    #{msg.seq} {msg.from} → {msg.to}: {msg.text}
+              <div
+                data-testid="swarm-message-board"
+                className="flex flex-col gap-2 border-t border-hairline pt-2"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div
+                    data-testid="swarm-message-filter"
+                    role="tablist"
+                    aria-label="群集消息筛选"
+                    className="flex flex-wrap items-center gap-1"
+                  >
+                    {SWARM_MESSAGE_FILTERS.map((filter) => {
+                      const active = swarmMessageFilter === filter
+                      const count =
+                        filter === 'all'
+                          ? swarmBoard.messages.length
+                          : swarmBoard.messages.filter((m) => matchesSwarmMessageFilter(m, filter)).length
+                      return (
+                        <button
+                          key={filter}
+                          type="button"
+                          role="tab"
+                          aria-selected={active}
+                          data-testid={`swarm-message-filter-${filter}`}
+                          onClick={() => subagentStore.setSwarmMessageFilter(filter)}
+                          className={`inline-flex h-6 items-center gap-1 rounded-full border px-2 font-mono text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                            active
+                              ? 'border-brand/50 bg-brand-soft font-medium text-brand'
+                              : 'border-hairline bg-control text-muted-foreground hover:bg-control-hover hover:text-foreground'
+                          }`}
+                        >
+                          {filter === 'mention' ? (
+                            <AtSign className="h-3 w-3" aria-hidden="true" />
+                          ) : null}
+                          <span>{MESSAGE_FILTER_LABELS[filter]}</span>
+                          <span
+                            data-testid={`swarm-message-filter-count-${filter}`}
+                            className="text-[10px] tabular-nums opacity-80"
+                          >
+                            {count}
+                          </span>
+                        </button>
+                      )
+                    })}
                   </div>
-                ))}
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    显示 {filteredMessages.length} / {swarmBoard.messages.length}
+                  </span>
+                </div>
+
+                <ul data-testid="swarm-message-list" className="flex flex-col gap-1 font-mono text-[11px]" role="list">
+                  {filteredMessages.length === 0 ? (
+                    <li className="rounded-md bg-surface-sunken px-2 py-1.5 text-muted-foreground">
+                      当前筛选下没有消息。
+                    </li>
+                  ) : (
+                    filteredMessages.map((msg) => (
+                      <li
+                        key={msg.seq}
+                        data-testid="swarm-message"
+                        data-seq={msg.seq}
+                        data-from={msg.from}
+                        data-to={msg.to}
+                        className="flex flex-wrap items-baseline gap-1 rounded-md bg-surface-sunken px-2 py-1 text-muted-foreground"
+                      >
+                        <span>#{msg.seq}</span>
+                        <span className="font-medium text-foreground">{msg.from}</span>
+                        <span>→</span>
+                        <span className="text-foreground">{msg.to}</span>
+                        <span className="min-w-0 flex-1 break-words">{msg.text}</span>
+                      </li>
+                    ))
+                  )}
+                </ul>
+
+                {/* Interactive post: only reachable on an AGY/Kimi active board. */}
+                <form
+                  data-testid="swarm-message-compose"
+                  onSubmit={handlePostMessage}
+                  className="flex flex-wrap items-center gap-1.5"
+                >
+                  <input
+                    type="text"
+                    aria-label="群集消息"
+                    data-testid="swarm-message-input"
+                    value={draft}
+                    disabled={posting}
+                    onChange={(e) => setDraft(e.target.value)}
+                    placeholder="发布到群集（可用 @成员名 提及）..."
+                    className="h-7 min-w-32 flex-1 rounded-md border border-hairline bg-surface-sunken px-2 text-[11px] text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+                  />
+                  <select
+                    aria-label="目标成员"
+                    data-testid="swarm-message-to"
+                    value={draftTo}
+                    disabled={posting}
+                    onChange={(e) => setDraftTo(e.target.value)}
+                    className="h-7 rounded-md border border-hairline bg-surface-sunken px-1.5 font-mono text-[11px] text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <option value="all">all</option>
+                    {swarmBoard.members.map((m) => (
+                      <option key={m.name} value={m.name}>
+                        @{m.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="submit"
+                    data-testid="swarm-message-submit"
+                    disabled={posting || draft.trim().length === 0}
+                    className="inline-flex h-7 items-center gap-1 rounded-md bg-brand px-2.5 text-[11px] font-medium text-brand-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Send className="h-3 w-3" aria-hidden="true" />
+                    <span>{posting ? '发送中...' : '发送'}</span>
+                  </button>
+                  {postFeedback ? (
+                    <span
+                      data-testid="swarm-message-feedback"
+                      className="w-full text-[11px] text-success"
+                    >
+                      {postFeedback}
+                    </span>
+                  ) : null}
+                </form>
               </div>
             ) : null}
           </div>

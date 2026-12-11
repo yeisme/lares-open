@@ -1,6 +1,8 @@
-import { RefreshCw, Server } from 'lucide-react'
+import { useState } from 'react'
+import { Activity, Check, Copy, RefreshCw, Server } from 'lucide-react'
 import { z } from 'zod'
 import { StatusPill } from '../../primitives'
+import { buildSshCommand, copyTextToClipboard, probeMockLatency, type LatencyProbeResult } from './machines-actions'
 
 export const SshHostEntrySchema = z.object({
   host: z.string().min(1),
@@ -30,6 +32,8 @@ export interface MachinePickerProps {
   skippedDirectives?: number
   truncated?: boolean
   onRefresh: () => void
+  /** Enables per-host "copy ssh command" and latency ping quick actions (mock probe). */
+  enableQuickActions?: boolean
 }
 
 export function MachinePicker({
@@ -40,7 +44,31 @@ export function MachinePicker({
   skippedDirectives = 0,
   truncated = false,
   onRefresh,
+  enableQuickActions = false,
 }: MachinePickerProps) {
+  const [copiedHost, setCopiedHost] = useState<string | null>(null)
+  const [latency, setLatency] = useState<Record<string, LatencyProbeResult>>({})
+
+  const handleCopy = async (entry: SshHostEntry) => {
+    const ok = await copyTextToClipboard(buildSshCommand(entry))
+    if (ok) {
+      setCopiedHost(entry.host)
+      window.setTimeout(() => setCopiedHost((cur) => (cur === entry.host ? null : cur)), 1600)
+    }
+  }
+
+  const handlePing = (host: string) => {
+    setLatency((prev) => ({ ...prev, [host]: probeMockLatency(host) }))
+  }
+
+  const latencyPill = (host: string) => {
+    const r = latency[host]
+    if (!r) return null
+    if (r.status === 'timeout') return <StatusPill status="unknown" label="超时" />
+    if (r.status === 'slow') return <StatusPill status="needs_you" label={`${r.latency_ms}ms 慢`} />
+    return <StatusPill status="done" label={`${r.latency_ms}ms`} />
+  }
+
   return (
     <section
       data-testid="machine-picker"
@@ -103,6 +131,7 @@ export function MachinePicker({
         >
           {hosts.map((entry) => {
             const isSelected = selectedMachineRef === entry.host
+            const pingResult = latency[entry.host]
             return (
               <li key={entry.host}>
                 <button
@@ -114,7 +143,7 @@ export function MachinePicker({
                     isSelected
                       ? 'border-brand/40 bg-selected text-foreground'
                       : 'border-hairline bg-surface-sunken text-foreground hover:bg-control'
-                  }`}
+                  } ${enableQuickActions ? 'rounded-b-none' : ''}`}
                 >
                   <div className="flex min-w-0 flex-col gap-0.5">
                     <span className="truncate font-mono font-medium text-foreground">
@@ -131,10 +160,46 @@ export function MachinePicker({
                       ) : null}
                     </div>
                   </div>
-                  <span className="shrink-0 font-mono text-[11px] text-muted-foreground">
-                    {isSelected ? '已选中' : '选择'}
-                  </span>
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {pingResult ? latencyPill(entry.host) : null}
+                    <span className="font-mono text-[11px] text-muted-foreground">
+                      {isSelected ? '已选中' : '选择'}
+                    </span>
+                  </div>
                 </button>
+                {enableQuickActions ? (
+                  <div
+                    data-testid={`ssh-host-actions-${entry.host}`}
+                    className="flex items-center justify-between gap-2 rounded-b-md border border-t-0 border-hairline bg-surface-raised px-2 py-1"
+                  >
+                    <button
+                      type="button"
+                      data-testid={`ssh-copy-command-${entry.host}`}
+                      data-copied={copiedHost === entry.host ? 'true' : 'false'}
+                      onClick={() => void handleCopy(entry)}
+                      title={`复制：${buildSshCommand(entry)}`}
+                      className="inline-flex h-6 items-center gap-1 rounded-sm px-1.5 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-control-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {copiedHost === entry.host ? (
+                        <Check className="h-3 w-3 text-success" aria-hidden="true" />
+                      ) : (
+                        <Copy className="h-3 w-3" aria-hidden="true" />
+                      )}
+                      <span className="max-w-56 truncate">{buildSshCommand(entry)}</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid={`ssh-ping-${entry.host}`}
+                      data-latency-status={pingResult?.status ?? 'idle'}
+                      onClick={() => handlePing(entry.host)}
+                      title="测试延迟（mock 探测）"
+                      className="inline-flex h-6 items-center gap-1 rounded-sm px-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:bg-control-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <Activity className="h-3 w-3" aria-hidden="true" />
+                      <span>{pingResult ? `${pingResult.latency_ms}ms` : '延迟'}</span>
+                    </button>
+                  </div>
+                ) : null}
               </li>
             )
           })}

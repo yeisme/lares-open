@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { RefreshCw, Send } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { RefreshCw } from 'lucide-react'
 import { useAppState } from '../../app/app-store'
 import { StatusPill } from '../../primitives'
 import {
@@ -9,7 +9,12 @@ import {
   type MiraReplyChoice,
 } from './herdr-store'
 import { HerdrSessionList } from './HerdrSessionList'
-import { HerdrTranscript } from './HerdrTranscript'
+import {
+  HerdrTranscript,
+  buildTranscriptSummaryMarkdown,
+  copyTextToClipboard,
+} from './HerdrTranscript'
+import { SteerSlashBar } from './SteerSlashBar'
 import { TerminalFlip, TerminalFlipButton } from './TerminalFlip'
 import type { XtermModuleLike } from './TerminalSurface'
 
@@ -52,8 +57,12 @@ export function HerdrWorkspace({
   const replyPending = useHerdrState((s) => s.replyPending)
   const replyGuardNotice = useHerdrState((s) => s.replyGuardNotice)
   const terminalFlipped = useHerdrState((s) => s.terminalFlipped)
+  const searchQuery = useHerdrState((s) => s.searchQuery)
+  const runtimeFilter = useHerdrState((s) => s.runtimeFilter)
+  const pinnedSessionIds = useHerdrState((s) => s.pinnedSessionIds)
 
-  const [replyText, setReplyText] = useState('')
+  // The steer bar owns the draft; slash chips insert/autocomplete the raw command text.
+  const [steerDraft, setSteerDraft] = useState('')
 
   const machines = useMemo<HerdrMachineOption[]>(() => {
     const list: HerdrMachineOption[] = [
@@ -113,21 +122,26 @@ export function HerdrWorkspace({
     [selectedSessionId, fetchImpl, search],
   )
 
-  const handleTextSubmit = useCallback(
-    (event: FormEvent<HTMLFormElement>) => {
-      event.preventDefault()
+  const handleSteerSubmit = useCallback(
+    (text: string) => {
       if (!selectedSessionId) return
-      const inputEl = event.currentTarget.elements.namedItem(
-        'herdrReplyText',
-      ) as HTMLInputElement | null
-      const trimmed = (replyText || inputEl?.value || '').trim()
+      const trimmed = text.trim()
       if (!trimmed) return
       void herdrStore.sendReply(selectedSessionId, { text: trimmed }, { fetchImpl, search }).then((res) => {
-        if (res.ok) setReplyText('')
+        if (res.ok) setSteerDraft('')
       })
     },
-    [selectedSessionId, replyText, fetchImpl, search],
+    [selectedSessionId, fetchImpl, search],
   )
+
+  const isReplyBlocked =
+    selectedSession?.status === 'blocked' || activeTranscript?.awaiting_input === true
+
+  // HerdrTranscript owns the transient "copied" indicator from the returned boolean.
+  const handleCopyTranscriptSummary = useCallback(async () => {
+    if (!activeTranscript || !selectedSession) return false
+    return copyTextToClipboard(buildTranscriptSummaryMarkdown(selectedSession, activeTranscript))
+  }, [activeTranscript, selectedSession])
 
   return (
     <div
@@ -149,6 +163,12 @@ export function HerdrWorkspace({
           loading={sessionsLoading}
           error={sessionsError}
           onRefresh={refreshSessions}
+          searchQuery={searchQuery}
+          onSearchQueryChange={(q) => herdrStore.setSearchQuery(q)}
+          runtimeFilter={runtimeFilter}
+          onRuntimeFilterChange={(f) => herdrStore.setRuntimeFilter(f)}
+          pinnedSessionIds={pinnedSessionIds}
+          onTogglePinned={(id) => herdrStore.togglePinnedSession(id)}
         />
       </div>
 
@@ -235,38 +255,18 @@ export function HerdrWorkspace({
               guardNotice={replyGuardNotice}
               onChoice={handleChoice}
               onRefresh={refreshTranscript}
+              session={selectedSession}
+              onCopySummary={handleCopyTranscriptSummary}
             />
 
             {selectedSession ? (
-              <form
-                data-testid="herdr-text-reply-form"
-                onSubmit={handleTextSubmit}
-                className="flex items-center gap-2 rounded-lg border border-hairline bg-card p-2.5 shadow-hud-composer"
-              >
-                <input
-                  type="text"
-                  name="herdrReplyText"
-                  data-testid="herdr-text-reply-input"
-                  value={replyText}
-                  onChange={(e) => setReplyText(e.target.value)}
-                  placeholder={
-                    selectedSession.status === 'blocked' || activeTranscript?.awaiting_input
-                      ? '当前会话阻塞在交互选项，请使用上方 1 / 2 / 3 / Esc 回复...'
-                      : '向该 Herdr 会话发送指令...'
-                  }
-                  disabled={replyPending}
-                  className="h-8 flex-1 rounded-md border border-hairline bg-surface-sunken px-3 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-                />
-                <button
-                  type="submit"
-                  data-testid="herdr-text-reply-submit"
-                  disabled={replyPending || replyText.trim().length === 0}
-                  className="inline-flex h-8 items-center gap-1.5 rounded-md bg-brand px-3 text-xs font-medium text-brand-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  <Send className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>发送</span>
-                </button>
-              </form>
+              <SteerSlashBar
+                value={steerDraft}
+                onChange={setSteerDraft}
+                onSubmit={handleSteerSubmit}
+                pending={replyPending}
+                blocked={isReplyBlocked}
+              />
             ) : null}
           </div>
         )}

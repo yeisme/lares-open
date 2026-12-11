@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Lock } from 'lucide-react'
-import { apiRequest, type ApiErrorView } from '../../app/api-transport'
-import { InlineError } from '../../primitives'
+import { apiRequest, isExplicitMockMode, type ApiErrorView } from '../../app/api-transport'
+import { InlineError, StatusPill } from '../../primitives'
 import { MachinePicker, SshHostsResponseSchema, type SshHostEntry } from './MachinePicker'
+import { buildMockSshHosts } from './machines-actions'
 import { RemoteDesktopStatus } from './RemoteDesktopStatus'
 import { WakeMachineCard } from './WakeMachineCard'
 
@@ -12,12 +13,15 @@ export interface MachinesWorkspaceProps {
   autoFetch?: boolean
   fetchImpl?: typeof fetch
   className?: string
+  /** Optional query string override (e.g. `?mode=mock`) for deterministic testing. */
+  search?: string
 }
 
 export function MachinesWorkspace({
   autoFetch = true,
   fetchImpl,
   className = '',
+  search,
 }: MachinesWorkspaceProps) {
   const [hosts, setHosts] = useState<SshHostEntry[]>([])
   const [skippedDirectives, setSkippedDirectives] = useState(0)
@@ -26,6 +30,7 @@ export function MachinesWorkspace({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<ApiErrorView | null>(null)
   const [lockedError, setLockedError] = useState<ApiErrorView | null>(null)
+  const [fromMock, setFromMock] = useState(false)
 
   const loadSshHosts = useCallback(
     async (signal?: AbortSignal) => {
@@ -46,6 +51,7 @@ export function MachinesWorkspace({
         setHosts(res.data.hosts)
         setSkippedDirectives(res.data.skipped_directives)
         setTruncated(res.data.truncated)
+        setFromMock(false)
         setSelectedMachineRef((prev) => prev || res.data.hosts[0]?.host || '')
         return
       }
@@ -56,9 +62,21 @@ export function MachinesWorkspace({
         return
       }
 
+      // Strictly Fail-Closed: only an explicit ?mode=mock may fall back to the mock topology.
+      if (isExplicitMockMode(search)) {
+        const mockHosts = buildMockSshHosts()
+        setHosts(mockHosts)
+        setSkippedDirectives(0)
+        setTruncated(false)
+        setFromMock(true)
+        setError(null)
+        setSelectedMachineRef((prev) => prev || mockHosts[0]?.host || '')
+        return
+      }
+
       setError(res.error)
     },
-    [fetchImpl],
+    [fetchImpl, search],
   )
 
   useEffect(() => {
@@ -123,6 +141,11 @@ export function MachinesWorkspace({
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div className="lg:col-span-5">
+          {fromMock ? (
+            <div data-testid="machines-mock-badge" className="mb-2">
+              <StatusPill status="working" label="mock SSH 拓扑（?mode=mock）" />
+            </div>
+          ) : null}
           <MachinePicker
             hosts={hosts}
             selectedMachineRef={selectedMachineRef}
@@ -131,6 +154,7 @@ export function MachinesWorkspace({
             skippedDirectives={skippedDirectives}
             truncated={truncated}
             onRefresh={handleManualReconcile}
+            enableQuickActions={hosts.length > 0}
           />
         </div>
 

@@ -1,8 +1,14 @@
 import { useState, type FormEvent } from 'react'
-import { Monitor, ShieldCheck } from 'lucide-react'
+import { Check, Copy, Monitor, ShieldCheck, Zap } from 'lucide-react'
 import { z } from 'zod'
 import { apiRequest, type ApiErrorView } from '../../app/api-transport'
 import { InlineError, StatusPill } from '../../primitives'
+import {
+  buildLoopbackDesktopUrl,
+  copyTextToClipboard,
+  mockLoopbackPort,
+  type RemoteDesktopQuickProtocol,
+} from './machines-actions'
 
 export const REMOTE_DESKTOP_ENDPOINT = '/mira/devices/remote-desktop'
 
@@ -27,6 +33,13 @@ const PROTOCOL_DEFAULTS: Record<RemoteDesktopProtocol, { label: string; port: nu
   novnc: { label: 'noVNC (WS)', port: 6080 },
 }
 
+const QUICK_PROTOCOL_ORDER: readonly RemoteDesktopQuickProtocol[] = ['novnc', 'vnc', 'rdp']
+const QUICK_LABELS: Record<RemoteDesktopQuickProtocol, string> = {
+  novnc: 'noVNC',
+  vnc: 'VNC',
+  rdp: 'RDP',
+}
+
 export interface RemoteDesktopStatusProps {
   machineRef: string
   fetchImpl?: typeof fetch
@@ -43,6 +56,9 @@ export function RemoteDesktopStatus({
   const [submitting, setSubmitting] = useState(false)
   const [tunnel, setTunnel] = useState<RemoteDesktopTunnelResponse | null>(null)
   const [error, setError] = useState<ApiErrorView | null>(null)
+  const [quickProtocol, setQuickProtocol] = useState<RemoteDesktopQuickProtocol>('novnc')
+  const [quickUrl, setQuickUrl] = useState<string | null>(null)
+  const [quickCopied, setQuickCopied] = useState(false)
 
   const handleOpenTunnel = async (event: FormEvent) => {
     event.preventDefault()
@@ -100,6 +116,35 @@ export function RemoteDesktopStatus({
       onDeviceLocked?.(res.error)
     }
     setError(res.error)
+  }
+
+  /** Quick launcher: resolves a loopback-only local URL for the selected protocol and copies it. */
+  const handleQuickLaunch = async () => {
+    const trimmedMachine = machineRef.trim()
+    if (!trimmedMachine) {
+      setError({
+        status: 400,
+        code: 'invalid_machine_ref',
+        message: '请先选择目标机器标识后再快速拉起远程桌面。',
+        recovery: '在左侧 SSH 主机拓扑中选择主机或输入节点标识。',
+        correlation_id: `client_rd_quick_${Date.now().toString(36)}`,
+      })
+      return
+    }
+    setError(null)
+    // Reuse an established tunnel's local port when one is live; otherwise use a deterministic
+    // loopback port for the mock launcher. Either way the host is strictly 127.0.0.1.
+    const port =
+      tunnel && tunnel.protocol === quickProtocol && tunnel.local_port !== 0
+        ? tunnel.local_port
+        : mockLoopbackPort(trimmedMachine, quickProtocol)
+    const url = buildLoopbackDesktopUrl(quickProtocol, port)
+    setQuickUrl(url)
+    const ok = await copyTextToClipboard(url)
+    if (ok) {
+      setQuickCopied(true)
+      window.setTimeout(() => setQuickCopied(false), 1600)
+    }
   }
 
   return (
@@ -177,6 +222,71 @@ export function RemoteDesktopStatus({
           </button>
         </div>
       </form>
+
+      {/* Loopback-only quick launcher */}
+      <div
+        data-testid="rd-quick-launcher"
+        className="flex flex-col gap-2 rounded-md border border-hairline bg-surface-sunken px-3 py-2.5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-foreground">
+            <Zap className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+            快速拉起（仅回环）
+          </span>
+          <div className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label="快速拉起协议">
+            {QUICK_PROTOCOL_ORDER.map((proto) => {
+              const active = quickProtocol === proto
+              return (
+                <button
+                  key={proto}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  data-testid={`rd-quick-${proto}`}
+                  onClick={() => {
+                    setQuickProtocol(proto)
+                    setQuickUrl(null)
+                    setQuickCopied(false)
+                  }}
+                  className={`inline-flex h-6 items-center rounded-md border px-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                    active
+                      ? 'border-brand/50 bg-brand-soft text-brand'
+                      : 'border-hairline bg-control text-muted-foreground hover:bg-control-hover hover:text-foreground'
+                  }`}
+                >
+                  {QUICK_LABELS[proto]}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <code
+            data-testid="rd-quick-url"
+            className="min-w-0 flex-1 truncate rounded-sm border border-hairline bg-card px-2 py-1 font-mono text-[11px] text-foreground"
+          >
+            {quickUrl ?? buildLoopbackDesktopUrl(quickProtocol, mockLoopbackPort(machineRef.trim() || 'local', quickProtocol))}
+          </code>
+          <button
+            type="button"
+            data-testid="rd-quick-copy"
+            data-copied={quickCopied ? 'true' : 'false'}
+            disabled={!machineRef.trim()}
+            onClick={() => void handleQuickLaunch()}
+            className="inline-flex h-7 items-center gap-1.5 rounded-md bg-brand px-2.5 text-xs font-medium text-brand-foreground transition-opacity hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-40"
+          >
+            {quickCopied ? (
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            ) : (
+              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+            )}
+            <span>{quickCopied ? '已复制本地 URL' : '复制本地 URL'}</span>
+          </button>
+        </div>
+        <p className="text-[11px] text-muted-foreground">
+          目标：{machineRef.trim() || '未指定'} · 仅绑定 127.0.0.1，不暴露远端原始主机。
+        </p>
+      </div>
 
       {tunnel ? (
         <div
