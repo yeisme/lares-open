@@ -7,6 +7,7 @@ import {
   type AgentRuntimeId,
   type NativeAgentQuotaItem,
   type NativeAgentQuotaSnapshot,
+  type QuotaMeasurementState,
 } from '../../../packages/contracts/src/mira-orchestration.js'
 
 export const ATTENTION_PCT = 80;
@@ -74,7 +75,7 @@ export function projectQuotaWindows(accounts: (QuotaAccount & { machine_ref: str
 // ---------------------------------------------------------------------------
 
 
-export type { NativeAgentQuotaItem, NativeAgentQuotaSnapshot }
+export type { NativeAgentQuotaItem, NativeAgentQuotaSnapshot, QuotaMeasurementState }
 
 /** The brief's name for the response; structurally the frozen NativeAgentQuotaSnapshot. */
 export type AgentQuotaListResponse = NativeAgentQuotaSnapshot
@@ -112,17 +113,32 @@ export type NodeAgentQuotaRow = {
   secondary_summary?: string
   today_tokens?: number
   source?: string
+  /** Optional node hint; only trusted when a finite `primary_used_pct` backs it. */
+  measurement_state?: string
 }
 
 const clampPct = (n: unknown): number => (typeof n === 'number' && Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 0)
 const isRuntime = (v: unknown): v is AgentRuntimeId => typeof v === 'string' && (AGENT_RUNTIME_IDS as readonly string[]).includes(v)
 const nonNeg = (n: unknown): number => (typeof n === 'number' && Number.isFinite(n) && n > 0 ? Math.floor(n) : 0)
+const isMeasuredPct = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n)
+
+/**
+ * Unknown-not-zero: a runtime with no live window reading is `unknown`, never a fake `0%`.
+ * A real reading is `measured`; a session-counter derived percentage is only `estimated`.
+ * A node's own `measurement_state` is honoured solely when a finite reading backs it, so a
+ * `measured` claim without a number fails closed to `unknown`.
+ */
+export function measurementStateOf(row: NodeAgentQuotaRow | undefined): QuotaMeasurementState {
+  if (!row || !isMeasuredPct(row.primary_used_pct)) return 'unknown'
+  if (row.source === 'session_counter') return 'estimated'
+  return row.measurement_state === 'estimated' ? 'estimated' : 'measured'
+}
 
 /**
  * Folds raw node rows into the frozen contract. Always returns exactly 7 items in
  * AGENT_RUNTIME_IDS order, whether or not the node reported that runtime: a missing
- * runtime is reported honestly as `unconfigured` with 0 usage (never dropped, never
- * fabricated as active).
+ * runtime is reported honestly as `unconfigured` with `measurement_state: 'unknown'`
+ * (never dropped, never fabricated as active, never shown as a measured `0%`).
  */
 export function projectNativeAgentQuota(rows: unknown, opts: { machineRef?: string; generatedAt?: string } = {}): NativeAgentQuotaSnapshot {
   const list: unknown[] = Array.isArray(rows) ? rows : (((rows as { items?: unknown } | null)?.items as unknown[] | undefined) ?? [])
@@ -142,6 +158,7 @@ export function projectNativeAgentQuota(rows: unknown, opts: { machineRef?: stri
       supports_swarm: supportsNativeSwarm(runtime),
       primary_window_label: row?.primary_window_label?.trim() || (runtime === 'ollama' ? 'local' : '5h window'),
       primary_used_pct: primary,
+      measurement_state: measurementStateOf(row),
       ...(row?.reset_at ? { resets_at: String(row.reset_at) } : {}),
       secondary_summary: secondarySummary(row),
       today_tokens: nonNeg(row?.today_tokens ?? row?.tokens_used),

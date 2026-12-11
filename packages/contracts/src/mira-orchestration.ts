@@ -104,6 +104,14 @@ export const ExclusiveSwarmBoardSchema = z.object({
 })
 export type ExclusiveSwarmBoard = z.infer<typeof ExclusiveSwarmBoardSchema>
 
+/**
+ * Whether `primary_used_pct` reflects a real reading. `unknown` MUST be rendered as
+ * "未知" (never as `0%` / "未使用"): the field is additive and defaults to `unknown` so a
+ * payload that predates it is treated as unmeasured rather than silently trusted.
+ */
+export const QuotaMeasurementStateSchema = z.enum(['measured', 'estimated', 'unknown'])
+export type QuotaMeasurementState = z.infer<typeof QuotaMeasurementStateSchema>
+
 /** Pure per-agent native quota snapshot (zero external gateway coupling). */
 export const NativeAgentQuotaItemSchema = z.object({
   runtime: z.enum(AGENT_RUNTIME_IDS),
@@ -112,7 +120,9 @@ export const NativeAgentQuotaItemSchema = z.object({
   account_label: z.string(),
   supports_swarm: z.boolean(),
   primary_window_label: z.string(),
+  /** Kept as a required number for backward compatibility; read it through `measurement_state`. */
   primary_used_pct: z.number().min(0).max(100),
+  measurement_state: QuotaMeasurementStateSchema.default('unknown'),
   resets_at: z.string().optional(),
   secondary_summary: z.string().default(''),
   today_tokens: z.number().int().nonnegative().default(0),
