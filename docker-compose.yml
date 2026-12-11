@@ -1,0 +1,128 @@
+services:
+  db:
+    image: postgres:17
+    restart: unless-stopped
+    command:
+      - postgres
+      - -c
+      - max_connections=200
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - effective_cache_size=768MB
+      - -c
+      - work_mem=8MB
+      - -c
+      - wal_buffers=16MB
+      - -c
+      - checkpoint_completion_target=0.9
+    environment:
+      POSTGRES_USER: pa
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.prod}
+      POSTGRES_DB: pa
+    volumes:
+      - pa-db:/var/lib/postgresql/data
+    networks:
+      - lares-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pa -d pa"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    build:
+      context: .
+      target: lares-api
+      args:
+        http_proxy: ${HTTP_PROXY:-}
+        https_proxy: ${HTTPS_PROXY:-}
+        HTTP_PROXY: ${HTTP_PROXY:-}
+        HTTPS_PROXY: ${HTTPS_PROXY:-}
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      LARES_SERVE_STATIC: "false"
+      PA_PERSISTENCE: postgres
+      DATABASE_URL: postgres://pa:${POSTGRES_PASSWORD}@db:5432/pa
+      PA_DATA_DIR: /data/state
+      LARES_STATE_DIR: /data/state
+      PA_AUTH_MODE: ${PA_AUTH_MODE:-session}
+      PA_OWNER_REF: ${PA_OWNER_REF:-owner}
+      PA_SETUP_CODE: ${PA_SETUP_CODE:?set PA_SETUP_CODE in .env.prod}
+      PA_SOCIAL_LIVE_LLM: ${PA_SOCIAL_LIVE_LLM:-}
+      PA_NATIVE_LIVE_LLM: ${PA_NATIVE_LIVE_LLM:-}
+      LARES_STEWARD_ENABLED: ${LARES_STEWARD_ENABLED:-true}
+      LARES_FLEET_ENABLED: ${LARES_FLEET_ENABLED:-true}
+      LARES_TELEGRAM_POLLING: ${LARES_TELEGRAM_POLLING:-true}
+      LARES_PREVIEW_DOMAIN: ${LARES_PREVIEW_DOMAIN:-}
+    expose:
+      - "8787"
+    volumes:
+      - pa-blobs:/data/blobs
+      - pa-state:/data/state
+    networks:
+      - lares-net
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --max-time 4 http://127.0.0.1:8787/readyz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  gateway:
+    build:
+      context: .
+      target: lares-web
+      args:
+        http_proxy: ${HTTP_PROXY:-}
+        https_proxy: ${HTTPS_PROXY:-}
+        HTTP_PROXY: ${HTTP_PROXY:-}
+        HTTPS_PROXY: ${HTTPS_PROXY:-}
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      LARES_API_UPSTREAM: api:8787
+    ports:
+      - "${LARES_PORT:-8080}:8080"
+    networks:
+      - lares-net
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8080/gateway-healthz >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  k6:
+    image: grafana/k6:latest
+    profiles: ["perf"]
+    depends_on:
+      gateway:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    environment:
+      LARES_BASE_URL: http://gateway:8080
+      LARES_API_URL: http://api:8787
+      LARES_USER_REF: ${PA_OWNER_REF:-owner}
+      LARES_AUTH_TOKEN: ${LARES_K6_AUTH_TOKEN:-}
+    volumes:
+      - ./perf/k6:/scripts:ro
+    networks:
+      - lares-net
+    entrypoint: ["k6"]
+    command: ["run", "/scripts/smoke.js"]
+
+networks:
+  lares-net:
+    driver: bridge
+
+volumes:
+  pa-db:
+  pa-blobs:
+  pa-state:

@@ -1,0 +1,16 @@
+schema: spec-driven
+created: 2026-12-03
+goal: 收尾 Wave 14 遗留 P0 死残留与过期路由/CLI 缺陷，并完成 Wave 15B P1 Herdr 节点桥接解耦、连接器与运行时契约/Mock 收口、5+1 信息架构收敛与任务双树合并。
+affected_areas:
+  - server
+  - node
+  - desktop
+  - packages/contracts
+  - packages/api-client
+  - packages/api-mocks
+  - packages/client-core
+  - packages/ui-kit
+  - packages/dsh-plugin
+  - apps/web
+x-depends-on:
+  - lares-product-closure-v1

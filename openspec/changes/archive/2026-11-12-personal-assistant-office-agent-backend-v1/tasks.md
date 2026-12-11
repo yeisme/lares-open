@@ -1,0 +1,22 @@
+# Tasks：Personal Assistant 办公 Agent 后端演进实施清单
+
+- [x] 1.1 [BACKEND] 实现 `PGlite` + `PostgreSQL` 双模同构 Drizzle 数据库层、新增表迁移与 `rt_pa_native`（内嵌 Pi SDK、多模型切换、受控办公工具集、解除 Hermes 就绪阻塞、`pa migrate` 导入器）。
+  - Parallel Lane: T3 (after T2 contract freeze)
+  - Verification: `cd agent/personal-assistant && bun run typecheck && bun test tests/pglite-dual-mode.test.ts tests/pa-native-runtime.test.ts tests/migrate-legacy.test.ts`
+  - Expected: 无外部 PG 与无 `HERMES_API_KEY` 下冷启动 `ready`，流式对话、Tier 2 审批挂起/恢复与历史迁移测试全绿。
+  - Recheck: 核对 `PGlite` 与 `PostgreSQL` 事务 CAS 行锁与幂等键唯一索引一致性。
+- [x] 1.2 [BACKEND] 实现第一方双通道办公连接器宿主（飞书长连接与卡片审批、企微/钉钉 Stream、邮件日历、签名 Webhook、Chrome Relay WS 服务端，零 `@oomol-lab/open-connector`）、`assistant.tooling.v1` 全套接口、Memory/PromptApp 服务与生态委托器。
+  - Parallel Lane: T4 (parallel with T5, after T3)
+  - Verification: `cd agent/personal-assistant && bun run typecheck && bun test tests/office-connectors.test.ts tests/chrome-relay.test.ts tests/tooling-v1.test.ts tests/memory-prompt-apps.test.ts tests/ecosystem-delegators.test.ts`
+  - Expected: 飞书模拟长连接收发、卡片 `payload_digest` 校验、Chrome Relay 回执、Eikona `openai/gpt-image-2.5-sunburst` 委托参数与 `tooling.v1` 五大模块全部通过。
+  - Recheck: 检查 `package.json` 与源码无 `@oomol-lab/open-connector`，写接口均校验 `Idempotency-Key` / `If-Match` 并写入 `AuditEntry`。
+- [x] 1.3 [BACKEND] 实现 `assistant.plugin.v1` Bun Worker 插件沙箱宿主（SHA-256 摘要校验、能力白名单、`credential_ref` 代签代理、生命周期 Hooks、`pa plugin` CLI）以及纯云端实时多模态票据网关与移动端 E2EE 配对中继接口。
+  - Parallel Lane: T5 (parallel with T4, after T3)
+  - Verification: `cd agent/personal-assistant && bun run typecheck && bun test tests/plugin-sandbox.test.ts tests/realtime-multimodal.test.ts tests/mobile-pairing.test.ts`
+  - Expected: 越权拦截、Hook 改写后重算审批摘要、Worker 超时/崩溃隔离、多模态短期票据与 E2EE 配对握手测试全绿。
+  - Recheck: 验证插件崩溃或超时不会污染 `ProductRun` 状态，且明文密钥零进入 Worker 消息通道。
+- [x] 1.4 [INTEGRATION] 完成控制面与客户端全链路联调，运行 `bun run verify` 落盘标准脱敏六件套集成测试证据。
+  - Parallel Lane: T9 (after T4, T5, T6, T7, T8)
+  - Verification: `cd agent/personal-assistant && bun run check && bun run verify`
+  - Expected: 全部单测与集成测试通过，`temp/integration-test-runs/<run-id>/` 六件套齐备且敏感词扫描 0 命中。
+  - Recheck: 对照 `summary.json` 与 `stderr.log` 排查任何未对账 `unknown` 或泄漏字段。

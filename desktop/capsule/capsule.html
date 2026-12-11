@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=360, initial-scale=1.0" />
+    <title>Lares 胶囊</title>
+    <link rel="stylesheet" href="/capsule.css" />
+    <script type="module" src="/capsule.js"></script>
+  </head>
+  <body>
+    <main id="capsule" class="capsule" role="region" aria-label="Lares 胶囊" data-mode="offline">
+      <div class="drag" aria-hidden="true"></div>
+      <ul id="avatars" class="avatars" aria-label="当前空间活跃成员"></ul>
+      <button id="needs" class="needs" type="button" aria-label="需要你处理">0</button>
+      <p id="summary" class="summary" role="status" aria-live="polite">连接中…</p>
+      <div id="actions" class="actions">
+        <button id="act" class="btn primary" type="button" hidden></button>
+        <button id="shot" class="btn" type="button" aria-label="截图">截图</button>
+      </div>
+      <div id="shot-menu" class="shot-menu" role="group" aria-label="截图去向" hidden>
+        <button id="to-group" class="btn" type="button">发到群</button>
+        <button id="to-quest" class="btn" type="button">建任务</button>
+        <button id="shot-cancel" class="btn" type="button" aria-label="取消">取消</button>
+      </div>
+    </main>
+  </body>
+</html>

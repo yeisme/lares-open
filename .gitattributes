@@ -1,0 +1,21 @@
+# 统一换行，避免 Windows 贡献者引入 CRLF 噪音
+* text=auto eol=lf
+
+# 二进制资源不做换行转换
+*.png binary
+*.webp binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.mp4 binary
+*.wav binary
+*.glb binary
+*.pdf binary
+
+# 锁文件合并策略：冲突时以本地为准并提示重新生成
+bun.lock -diff

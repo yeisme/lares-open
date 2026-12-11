@@ -1,0 +1,6 @@
+schema: spec-driven
+created: 2026-11-14
+depends_on:
+  - lares-control-plane-application-v1
+  - lares-execution-spine-v1
+  - lares-run-kernel-v1

@@ -1,0 +1,21 @@
+schema: spec-driven
+created: 2026-12-03
+goal: 交付生产级移动端伴侣壳（PWA + Capacitor）、外置 dev-host 研发扩展与垂直行业重视觉扩展，并完成 App.tsx 路由终态裁剪与全仓验证加固（Wave 18 / P4）
+affected_areas:
+  - apps/mobile
+  - apps/mobile-native
+  - apps/web
+  - packages/client-core
+  - packages/ui-kit
+  - packages/contracts
+  - packages/api-mocks
+  - server
+  - node
+  - desktop
+  - docs
+skip_specs: false
+retire_capabilities: false
+x-depends_on:
+  - lares-production-governance-v1
+  - lares-control-plane-convergence-v1
+  - lares-wave15-closeout-and-herdr-bridge-v1

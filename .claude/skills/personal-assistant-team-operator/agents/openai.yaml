@@ -1,0 +1,5 @@
+display_name: "Personal Assistant Team Operator"
+short_description: "Orchestrate Personal Assistant Agent Teams, Herdr Core, Worktree leases, Checkpoints, and Triage via CLI or MCP."
+default_prompt: "Use $personal-assistant-team-operator to discover capabilities via pa.search or pa CLI, select an Agent Team playbook, enforce one-writer-per-worktree leases and hidden-ref checkpoints, and manage subagent handoffs and inbox triage."
+policy:
+  allow_implicit_invocation: true

@@ -1,0 +1,4482 @@
+[
+  {
+    "call": "GET /v1/teams/playbooks",
+    "status": 200,
+    "body": {
+      "playbooks": [
+        {
+          "name": "string",
+          "playbook_id": "string",
+          "recommended_max_depth": "number",
+          "schema_version": "string",
+          "stages": [
+            {
+              "approval_tier": "number",
+              "description": "string",
+              "handoff_outputs": [
+                "string"
+              ],
+              "herdr_template": "string",
+              "order": "number",
+              "requires_checkpoint": "boolean",
+              "role": "string",
+              "stage_id": "string",
+              "title": "string",
+              "worktree_mode": "string"
+            }
+          ],
+          "summary": "string"
+        }
+      ]
+    }
+  },
+  {
+    "call": "GET /v1/agent-teams/playbooks",
+    "status": 200,
+    "body": {
+      "playbooks": [
+        {
+          "name": "string",
+          "playbook_id": "string",
+          "recommended_max_depth": "number",
+          "schema_version": "string",
+          "stages": [
+            {
+              "approval_tier": "number",
+              "description": "string",
+              "handoff_outputs": [
+                "string"
+              ],
+              "herdr_template": "string",
+              "order": "number",
+              "requires_checkpoint": "boolean",
+              "role": "string",
+              "stage_id": "string",
+              "title": "string",
+              "worktree_mode": "string"
+            }
+          ],
+          "summary": "string"
+        }
+      ]
+    }
+  },
+  {
+    "call": "GET /v1/agent-teams",
+    "status": 200,
+    "body": [
+      {
+        "created_at": "string",
+        "dependencies": [],
+        "display_name": "string",
+        "goal_ref": "string",
+        "handoffs": [
+          {
+            "from_member_ref": "string",
+            "handed_at": "string",
+            "handoff_ref": "string",
+            "status": "string",
+            "to_member_ref": "string"
+          }
+        ],
+        "lead_bot_ref": "string",
+        "members": [
+          {
+            "capabilities": [
+              "string"
+            ],
+            "joined_at": "string",
+            "kind": "string",
+            "max_concurrent_runs": "number",
+            "member_ref": "string",
+            "role": "string"
+          }
+        ],
+        "owner_ref": "string",
+        "policy": {
+          "approval_tier_ceiling": "number",
+          "budget_units": "number",
+          "escalation": "string",
+          "max_concurrent_runs": "number"
+        },
+        "purpose": "string",
+        "revision": "number",
+        "schema": "string",
+        "state": "string",
+        "team_ref": "string",
+        "updated_at": "string",
+        "usage": {
+          "active_runs": "number",
+          "budget_reserved": "number",
+          "budget_used": "number",
+          "max_queued_runs": "number",
+          "queued_runs": "number"
+        }
+      }
+    ]
+  },
+  {
+    "call": "POST /v1/agent-teams",
+    "status": 201,
+    "body": {
+      "created_at": "string",
+      "display_name": "string",
+      "lead_bot_ref": "string",
+      "members": [
+        {
+          "joined_at": "string",
+          "kind": "string",
+          "member_ref": "string",
+          "role": "string"
+        }
+      ],
+      "owner_ref": "string",
+      "policy": {
+        "approval_tier_ceiling": "number",
+        "budget_units": "number",
+        "escalation": "string",
+        "max_concurrent_runs": "number",
+        "max_queued_runs": "number"
+      },
+      "purpose": "string",
+      "revision": "number",
+      "schema": "string",
+      "state": "string",
+      "team_ref": "string",
+      "updated_at": "string",
+      "usage": {
+        "active_runs": "number",
+        "budget_reserved": "number",
+        "budget_used": "number",
+        "max_queued_runs": "number",
+        "queued_runs": "number"
+      }
+    }
+  },
+  {
+    "call": "POST /v1/agent-teams",
+    "status": 201,
+    "body": {
+      "created_at": "string",
+      "display_name": "string",
+      "lead_bot_ref": "string",
+      "members": [
+        {
+          "joined_at": "string",
+          "kind": "string",
+          "member_ref": "string",
+          "role": "string"
+        }
+      ],
+      "owner_ref": "string",
+      "policy": {
+        "approval_tier_ceiling": "number",
+        "budget_units": "number",
+        "escalation": "string",
+        "max_concurrent_runs": "number",
+        "max_queued_runs": "number"
+      },
+      "purpose": "string",
+      "revision": "number",
+      "schema": "string",
+      "state": "string",
+      "team_ref": "string",
+      "updated_at": "string",
+      "usage": {
+        "active_runs": "number",
+        "budget_reserved": "number",
+        "budget_used": "number",
+        "max_queued_runs": "number",
+        "queued_runs": "number"
+      }
+    }
+  },
+  {
+    "call": "GET /v1/agent-teams/team_<new>",
+    "status": 200,
+    "body": {
+      "created_at": "string",
+      "display_name": "string",
+      "lead_bot_ref": "string",
+      "members": [
+        {
+          "joined_at": "string",
+          "kind": "string",
+          "member_ref": "string",
+          "role": "string"
+        }
+      ],
+      "owner_ref": "string",
+      "policy": {
+        "approval_tier_ceiling": "number",
+        "budget_units": "number",
+        "escalation": "string",
+        "max_concurrent_runs": "number",
+        "max_queued_runs": "number"
+      },
+      "purpose": "string",
+      "revision": "number",
+      "schema": "string",
+      "state": "string",
+      "team_ref": "string",
+      "updated_at": "string",
+      "usage": {
+        "active_runs": "number",
+        "budget_reserved": "number",
+        "budget_used": "number",
+        "max_queued_runs": "number",
+        "queued_runs": "number"
+      }
+    }
+  },
+  {
+    "call": "GET /v1/agent-teams/team_missing",
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "string",
+        "correlation_id": "string",
+        "message": "string",
+        "recovery": "string",
+        "retryable": "boolean"
+      },
+      "spec_version": "string"
+    }
+  },
+  {
+    "call": "PATCH /v1/agent-teams/team_<new>",
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "string",
+        "correlation_id": "string",
+        "message": "string",
+        "recovery": "string",
+        "retryable": "boolean"
+      },
+      "spec_version": "string"
+    }
+  },
+  {
+    "call": "PATCH /v1/agent-teams/team_<new>",
+    "status": 200,
+    "body": {
+      "created_at": "string",
+      "display_name": "string",
+      "lead_bot_ref": "string",
+      "members": [
+        {
+          "joined_at": "string",
+          "kind": "string",
+          "member_ref": "string",
+          "role": "string"
+        }
+      ],
+      "owner_ref": "string",
+      "policy": {
+        "approval_tier_ceiling": "number",
+        "budget_units": "number",
+        "escalation": "string",
+        "max_concurrent_runs": "number",
+        "max_queued_runs": "number"
+      },
+      "purpose": "string",
+      "revision": "number",
+      "schema": "string",
+      "state": "string",
+      "team_ref": "string",
+      "updated_at": "string",
+      "usage": {
+        "active_runs": "number",
+        "budget_reserved": "number",
+        "budget_used": "number",
+        "max_queued_runs": "number",
+        "queued_runs": "number"
+      }
+    }
+  },
+  {
+    "call": "POST /v1/agent-teams/team_<new>/members",
+    "status": 200,
+    "body": {
+      "created_at": "string",
+      "display_name": "string",
+      "lead_bot_ref": "string",
+      "members": [
+        {
+          "joined_at": "string",
+          "kind": "string",
+          "member_ref": "string",
+          "role": "string"
+        }
+      ],
+      "owner_ref": "string",
+      "policy": {
+        "approval_tier_ceiling": "number",
+        "budget_units": "number",
+        "escalation": "string",
+        "max_concurrent_runs": "number",
+        "max_queued_runs": "number"
+      },
+      "purpose": "string",
+      "revision": "number",
+      "schema": "string",
+      "state": "string",
+      "team_ref": "string",
+      "updated_at": "string",
+      "usage": {
+        "active_runs": "number",
+        "budget_reserved": "number",
+        "budget_used": "number",
+        "max_queued_runs": "number",
+        "queued_runs": "number"
+      }
+    }
+  },
+  {
+    "call": "DELETE /v1/agent-teams/team_<new>/members/bot_research_lead",
+    "status": 200,
+    "body": {
+      "created_at": "string",
+      "display_name": "string",
+      "lead_bot_ref": "string",
+      "members": [
+        {
+          "joined_at": "string",
+          "kind": "string",
+          "member_ref": "string",
+          "role": "string"
+        }
+      ],
+      "owner_ref": "string",
+      "policy": {
+        "approval_tier_ceiling": "number",
+        "budget_units": "number",
+        "escalation": "string",
+        "max_concurrent_runs": "number",
+        "max_queued_runs": "number"
+      },
+      "purpose": "string",
+      "revision": "number",
+      "schema": "string",
+      "state": "string",
+      "team_ref": "string",
+      "updated_at": "string",
+      "usage": {
+        "active_runs": "number",
+        "budget_reserved": "number",
+        "budget_used": "number",
+        "max_queued_runs": "number",
+        "queued_runs": "number"
+      }
+    }
+  },
+  {
+    "call": "DELETE /v1/agent-teams/team_<new>/members/bot_pinax_archivist",
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "string",
+        "correlation_id": "string",
+        "message": "string",
+        "recovery": "string",
+        "retryable": "boolean"
+      },
+      "spec_version": "string"
+    }
+  },
+  {
+    "call": "POST /v1/agent-teams/team_<new>/pause",
+    "status": 200,
+    "body": {
+      "created_at": "string",
+      "display_name": "string",
+      "lead_bot_ref": "string",
+      "members": [
+        {
+          "joined_at": "string",
+          "kind": "string",
+          "member_ref": "string",
+          "role": "string"
+        }
+      ],
+      "owner_ref": "string",
+      "policy": {
+        "approval_tier_ceiling": "number",
+        "budget_units": "number",
+        "escalation": "string",
+        "max_concurrent_runs": "number",
+        "max_queued_runs": "number"
+      },
+      "purpose": "string",
+      "revision": "number",
+      "schema": "string",
+      "state": "string",
+      "team_ref": "string",
+      "updated_at": "string",
+      "usage": {
+        "active_runs": "number",
+        "budget_reserved": "number",
+        "budget_used": "number",
+        "max_queued_runs": "number",
+        "queued_runs": "number"
+      }
+    }
+  },
+  {
+    "call": "POST /v1/agent-teams/team_<new>/dispatch",
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "string",
+        "correlation_id": "string",
+        "message": "string",
+        "recovery": "string",
+        "retryable": "boolean"
+      },
+      "spec_version": "string"
+    }
+  },
+  {
+    "call": "POST /v1/agent-teams/team_<new>/resume",
+    "status": 200,
+    "body": {
+      "created_at": "string",
+      "display_name": "string",
+      "lead_bot_ref": "string",
+      "members": [
+        {
+          "joined_at": "string",
+          "kind": "string",
+          "member_ref": "string",
+          "role": "string"
+        }
+      ],
+      "owner_ref": "string",
+      "policy": {
+        "approval_tier_ceiling": "number",
+        "budget_units": "number",
+        "escalation": "string",
+        "max_concurrent_runs": "number",
+        "max_queued_runs": "number"
+      },
+      "purpose": "string",
+      "revision": "number",
+      "schema": "string",
+      "state": "string",
+      "team_ref": "string",
+      "updated_at": "string",
+      "usage": {
+        "active_runs": "number",
+        "budget_reserved": "number",
+        "budget_used": "number",
+        "max_queued_runs": "number",
+        "queued_runs": "number"
+      }
+    }
+  },
+  {
+    "call": "GET /v1/agent-teams/team_daily_steward/status",
+    "status": 200,
+    "body": {
+      "active_run_refs": [],
+      "projection_version": "string",
+      "queued_message_count": "number",
+      "state": "string",
+      "status": "string",
+      "team_ref": "string",
+      "usage": {
+        "active_runs": "number",
+        "budget_reserved": "number",
+        "budget_used": "number",
+        "max_queued_runs": "number",
+        "queued_runs": "number"
+      }
+    }
+  },
+  {
+    "call": "GET /v1/agent-teams/team_daily_steward/messages?limit=2",
+    "status": 200,
+    "body": {
+      "has_more": "boolean",
+      "messages": [
+        {
+          "author": {
+            "kind": "string"
+          },
+          "body": "string",
+          "created_at": "string",
+          "delivery_state": "string",
+          "kind": "string",
+          "message_ref": "string",
+          "schema": "string",
+          "seq": "number",
+          "thread": {
+            "kind": "string",
+            "ref": "string"
+          }
+        }
+      ],
+      "next_after_seq": "number"
+    }
+  },
+  {
+    "call": "POST /v1/agent-teams/team_daily_steward/messages",
+    "status": 201,
+    "body": {
+      "message": {
+        "author": {
+          "kind": "string"
+        },
+        "body": "string",
+        "created_at": "string",
+        "delivery_state": "string",
+        "kind": "string",
+        "message_ref": "string",
+        "schema": "string",
+        "seq": "number",
+        "thread": {
+          "kind": "string",
+          "ref": "string"
+        }
+      },
+      "snapshot": {
+        "action_intents": [
+          {
+            "approval_expires_at": "string",
+            "assistant_session_id": "string",
+            "correlation_id": "string",
+            "created_at": "string",
+            "effect": "string",
+            "explicitness": "string",
+            "goal_ref": "string",
+            "grounding_state": "string",
+            "idempotency_key": "string",
+            "origin": "string",
+            "owner_ref": "string",
+            "payload_digest": "string",
+            "preview_summary": "string",
+            "preview_title": "string",
+            "redacted_preview": "string",
+            "required_authentication": "string",
+            "resource_id": "string",
+            "revision": "number",
+            "risk_tier": "number",
+            "sensitivity": "string",
+            "source_refs": [
+              "string"
+            ],
+            "status": "string",
+            "target_owner": "string",
+            "updated_at": "string"
+          }
+        ],
+        "agent_teams": [
+          {
+            "created_at": "string",
+            "dependencies": [],
+            "display_name": "string",
+            "goal_ref": "string",
+            "handoffs": [
+              {
+                "from_member_ref": "string",
+                "handed_at": "string",
+                "handoff_ref": "string",
+                "status": "string",
+                "to_member_ref": "string"
+              }
+            ],
+            "lead_bot_ref": "string",
+            "members": [
+              {
+                "capabilities": [
+                  "string"
+                ],
+                "joined_at": "string",
+                "kind": "string",
+                "max_concurrent_runs": "number",
+                "member_ref": "string",
+                "role": "string"
+              }
+            ],
+            "owner_ref": "string",
+            "policy": {
+              "approval_tier_ceiling": "number",
+              "budget_units": "number",
+              "escalation": "string",
+              "max_concurrent_runs": "number"
+            },
+            "purpose": "string",
+            "revision": "number",
+            "schema": "string",
+            "state": "string",
+            "team_ref": "string",
+            "updated_at": "string",
+            "usage": {
+              "active_runs": "number",
+              "budget_reserved": "number",
+              "budget_used": "number",
+              "max_queued_runs": "number",
+              "queued_runs": "number"
+            }
+          }
+        ],
+        "approvals": [],
+        "artifacts_recent": [
+          {
+            "artifact_ref": "string",
+            "content_path": "string",
+            "created_at": "string",
+            "goal_ref": "string",
+            "kind": "string",
+            "mime": "string",
+            "preview": {
+              "excerpt": "string",
+              "row_count": "number"
+            },
+            "revision": "number",
+            "run_ref": "string",
+            "schema": "string",
+            "sensitivity": "string",
+            "size_bytes": "number",
+            "step_ref": "string",
+            "team_ref": "string",
+            "title": "string"
+          }
+        ],
+        "bots": [
+          {
+            "appearance": {
+              "accessories": [
+                "string"
+              ],
+              "actions": [
+                "object"
+              ],
+              "bindings": {
+                "done": "string"
+              },
+              "body": {
+                "ears": "string",
+                "head": "string",
+                "limbs": "string",
+                "proportions": "object",
+                "size": "number",
+                "torso": "string"
+              },
+              "face": {
+                "eyes": "string",
+                "mouth": "string"
+              },
+              "palette": {
+                "accent_hue": "number",
+                "hue": "number",
+                "tone": "string"
+              },
+              "posture": "string",
+              "v": "number"
+            },
+            "archetype_id": "string",
+            "authority": "string",
+            "avatar_hue": "number",
+            "bot_ref": "string",
+            "canonical_chat_ref": "string",
+            "delivery_state": "string",
+            "display_name": "string",
+            "domain": "string",
+            "editable": "boolean",
+            "feeling": {
+              "energy_label": "string",
+              "mood_label": "string",
+              "relation_label": "string",
+              "schema": "string",
+              "sleeping": "boolean",
+              "state_sentence": "string",
+              "time_sentence": "string",
+              "updated_at": "string"
+            },
+            "job": "string",
+            "last_active_at": "string",
+            "last_delivery_ref": "string",
+            "last_message": {
+              "at": "string",
+              "author_kind": "string",
+              "preview": "string"
+            },
+            "lifecycle": "string",
+            "live_owner_state": "string",
+            "manifest_digest": "string",
+            "mechanisms": {
+              "delivery": {
+                "allow_ghost": "boolean",
+                "allow_retract": "boolean",
+                "debounce_ms": "number",
+                "ghost_rate_pct": "number",
+                "im_pacing": "string",
+                "interrupt_policy": "string",
+                "max_bubble_chars": "number",
+                "max_bubbles": "number",
+                "retract_rate_pct": "number",
+                "web_pacing": "string"
+              },
+              "execution": {
+                "autonomy_ceiling": "number",
+                "chat_model_tier": "string",
+                "colloquial_approval_ask": "boolean",
+                "daily_budget_units": "number",
+                "default_runtime_ref": "string",
+                "deliver_model_tier": "string",
+                "over_budget_policy": "string",
+                "silent_background_runs": "boolean",
+                "worktree_isolation": "string"
+              },
+              "group": {
+                "friction_targets": [],
+                "max_group_sentences": "number",
+                "privacy_firewall": "string",
+                "snipe_keywords": [
+                  "string"
+                ],
+                "speak_trigger": "string"
+              },
+              "memory": {
+                "candidate_hits_to_promote": "number",
+                "honor_never_mention": "boolean",
+                "lens_topics": [
+                  "string"
+                ],
+                "scopes": [
+                  "string"
+                ],
+                "sleep_consolidation": "boolean",
+                "write_threshold": "number"
+              },
+              "wake": {
+                "cron_specs": [
+                  "string"
+                ],
+                "daily_proactive_cap": "number",
+                "quiet_hours": "object",
+                "require_concrete_fact": "boolean",
+                "unresponded_backoff_hours": "number",
+                "watcher_sources": [
+                  "string"
+                ]
+              }
+            },
+            "owner_ref": "string",
+            "persona": {
+              "age_feel": "string",
+              "catchphrases": [
+                "string"
+              ],
+              "dialect": "string",
+              "few_shot_examples": [
+                "object"
+              ],
+              "gender": "string",
+              "motto": "string",
+              "realism_tier": "string",
+              "redlines": [
+                "string"
+              ],
+              "spice_level": "number",
+              "strictness": "string"
+            },
+            "queue": {
+              "active_runs": "number",
+              "budget_reserved": "number",
+              "max_concurrent_runs": "number",
+              "max_queued_runs": "number",
+              "queue_paused": "boolean",
+              "queued_runs": "number"
+            },
+            "revision": "number",
+            "role_summary": "string",
+            "runs_30d": "number",
+            "runtime_ref": "string",
+            "status_note": "string",
+            "success_rate": "null",
+            "updated_at": "string"
+          }
+        ],
+        "checkpoints_recent": [
+          {
+            "artifact_ref": "string",
+            "base_commit_sha": "string",
+            "checkpoint_ref": "string",
+            "commit_sha": "string",
+            "created_at": "string",
+            "diff_summary": {
+              "changed_files": [
+                "string"
+              ],
+              "deletions": "number",
+              "insertions": "number",
+              "summary_text": "string"
+            },
+            "git_ref": "string",
+            "label": "string",
+            "owner_ref": "string",
+            "run_ref": "string",
+            "schema": "string",
+            "seq": "number",
+            "tree_sha": "string",
+            "worktree_ref": "string"
+          }
+        ],
+        "commitment_loops": [
+          {
+            "at_risk_reasons": [
+              "string"
+            ],
+            "due_at": "string",
+            "goal_ref": "string",
+            "last_receipt_ref": "string",
+            "loop_id": "string",
+            "next_action": "string",
+            "objective_summary": "string",
+            "owner_ref": "string",
+            "redacted_preview": "string",
+            "ref": "string",
+            "revision": "number",
+            "sensitivity": "string",
+            "source_refs": [
+              "string"
+            ],
+            "status": "string",
+            "target_owner": "string",
+            "title": "string",
+            "updated_at": "string"
+          }
+        ],
+        "cursor": "string",
+        "device_locked": "boolean",
+        "devices": [
+          {
+            "capabilities": [
+              "string"
+            ],
+            "device_id": "string",
+            "device_label": "string",
+            "last_seen_at": "string",
+            "owner_ref": "string",
+            "revision": "number",
+            "status": "string",
+            "surface": "string",
+            "trust_tier": "string"
+          }
+        ],
+        "generated_at": "string",
+        "goals": [
+          {
+            "budget_remaining": "number",
+            "cooldown_until": "string",
+            "created_at": "string",
+            "digest": "string",
+            "next_check_at": "string",
+            "owner_ref": "string",
+            "ref": "string",
+            "revision": "number",
+            "status": "string",
+            "success_criteria": "string",
+            "title": "string",
+            "updated_at": "string"
+          }
+        ],
+        "grounding_overview": {
+          "active_source_count": "number",
+          "filtered_invalid_count": "number",
+          "note": "string",
+          "state": "string"
+        },
+        "herdr_panes": [
+          {
+            "agent_ref": "string",
+            "agent_session_ref": "string",
+            "attention": {
+              "needs_you": "boolean",
+              "turn_seq": "number"
+            },
+            "controller_owner": "string",
+            "events_lost": "boolean",
+            "last_seen_at": "string",
+            "owner_ref": "string",
+            "pane_ref": "string",
+            "resume_capability": "string",
+            "source": "string",
+            "state": "string",
+            "state_seq": "number",
+            "workspace_ref": "string"
+          }
+        ],
+        "inbox_triage": [
+          {
+            "needs_you": "boolean",
+            "reason": "string",
+            "schema": "string",
+            "subtitle": "string",
+            "target_kind": "string",
+            "target_ref": "string",
+            "title": "string",
+            "turn_seq": "number",
+            "updated_at": "string"
+          }
+        ],
+        "notifications": [
+          {
+            "allowed_actions": [
+              {
+                "action_id": "string",
+                "authentication_requirement": "string",
+                "expires_at": "string",
+                "kind": "string",
+                "label": "string",
+                "lock_screen_safe": "boolean",
+                "risk_tier": "number"
+              }
+            ],
+            "category": "string",
+            "commitment_loop_id": "string",
+            "full_summary": "string",
+            "notification_id": "string",
+            "owner_ref": "string",
+            "redacted_preview": "string",
+            "revision": "number",
+            "sensitivity": "string",
+            "title": "string",
+            "updated_at": "string"
+          }
+        ],
+        "observations": [
+          {
+            "created_at": "string",
+            "goal_ref": "string",
+            "kind": "string",
+            "owner_ref": "string",
+            "ref": "string",
+            "source_event_id": "string",
+            "status": "string",
+            "summary": "string"
+          }
+        ],
+        "proposals": [
+          {
+            "bot_ref": "string",
+            "created_at": "string",
+            "options": [
+              {
+                "impact": "object",
+                "label": "string",
+                "option_id": "string",
+                "risk_tier": "string"
+              }
+            ],
+            "proposal_ref": "string",
+            "proposer": {
+              "kind": "string",
+              "ref": "string"
+            },
+            "revision": "number",
+            "run_ref": "string",
+            "schema": "string",
+            "status": "string",
+            "summary": "string",
+            "team_ref": "string",
+            "title": "string",
+            "updated_at": "string"
+          }
+        ],
+        "runs": [
+          {
+            "accepted_at": "string",
+            "admission_status": "string",
+            "attention": {
+              "needs_you": "boolean",
+              "reason": "string",
+              "turn_seq": "number"
+            },
+            "correlation_id": "string",
+            "created_at": "string",
+            "events_url": "string",
+            "goal_ref": "string",
+            "hermes_run_id": "string",
+            "idempotency_key": "string",
+            "owner_ref": "string",
+            "poll_url": "string",
+            "queue_state": "string",
+            "receipt_ref": "string",
+            "ref": "string",
+            "retry_after_ms": "number",
+            "revision": "number",
+            "role": "string",
+            "run_ref": "string",
+            "session_authority": "string",
+            "status": "string",
+            "step_summary": {
+              "current_kind": "string",
+              "current_title": "string",
+              "done": "number",
+              "source": "string"
+            },
+            "summary": "string",
+            "trigger": "string",
+            "updated_at": "string"
+          }
+        ],
+        "schema": "string",
+        "todos": [
+          {
+            "artifact_refs": [],
+            "assignee": {
+              "kind": "string",
+              "ref": "string"
+            },
+            "blocked_by": [],
+            "board_pos": {
+              "lane": "string",
+              "x": "number",
+              "y": "number"
+            },
+            "body": "string",
+            "created_at": "string",
+            "due_at": "string",
+            "goal_ref": "string",
+            "kind": "string",
+            "owner_ref": "string",
+            "priority": "string",
+            "project_ref": "string",
+            "props": {
+              "effort": "string",
+              "points": "number"
+            },
+            "review_needed": "boolean",
+            "revision": "number",
+            "schema": "string",
+            "section_ref": "string",
+            "source": "string",
+            "start_at": "string",
+            "status": "string",
+            "status_note": "string",
+            "tags": [
+              "string"
+            ],
+            "title": "string",
+            "todo_ref": "string",
+            "updated_at": "string"
+          }
+        ],
+        "transcripts": [
+          {
+            "assistant_session_id": "string",
+            "created_at": "string",
+            "grounding_state": "string",
+            "owner_ref": "string",
+            "receipt_refs": [
+              "string"
+            ],
+            "redacted_preview": "string",
+            "sensitivity": "string",
+            "source_refs": [
+              "string"
+            ],
+            "status": "string",
+            "summary": "string",
+            "title": "string",
+            "transcript_id": "string"
+          }
+        ],
+        "wake_records": [
+          {
+            "assistant_session_id": "string",
+            "decision": "string",
+            "detected_at": "string",
+            "owner_ref": "string",
+            "reason_code": "string",
+            "suppressed_devices": [
+              "string"
+            ],
+            "wake_claim_id": "string",
+            "winning_device_id": "string"
+          }
+        ],
+        "worktrees": [
+          {
+            "active_writer_run_ref": "string",
+            "ahead_count": "number",
+            "base_branch": "string",
+            "behind_count": "number",
+            "branch": "string",
+            "created_at": "string",
+            "dirty_file_count": "number",
+            "latest_checkpoint_ref": "string",
+            "lease_status": "string",
+            "owner_ref": "string",
+            "readonly_run_refs": [
+              "string"
+            ],
+            "repo_name": "string",
+            "revision": "number",
+            "schema": "string",
+            "team_ref": "string",
+            "updated_at": "string",
+            "workspace_ref": "string",
+            "worktree_path_label": "string",
+            "worktree_ref": "string"
+          }
+        ]
+      },
+      "team": {
+        "created_at": "string",
+        "dependencies": [],
+        "display_name": "string",
+        "goal_ref": "string",
+        "handoffs": [
+          {
+            "from_member_ref": "string",
+            "handed_at": "string",
+            "handoff_ref": "string",
+            "status": "string",
+            "to_member_ref": "string"
+          }
+        ],
+        "lead_bot_ref": "string",
+        "members": [
+          {
+            "capabilities": [
+              "string"
+            ],
+            "joined_at": "string",
+            "kind": "string",
+            "max_concurrent_runs": "number",
+            "member_ref": "string",
+            "role": "string"
+          }
+        ],
+        "owner_ref": "string",
+        "policy": {
+          "approval_tier_ceiling": "number",
+          "budget_units": "number",
+          "escalation": "string",
+          "max_concurrent_runs": "number"
+        },
+        "purpose": "string",
+        "revision": "number",
+        "schema": "string",
+        "state": "string",
+        "team_ref": "string",
+        "updated_at": "string",
+        "usage": {
+          "active_runs": "number",
+          "budget_reserved": "number",
+          "budget_used": "number",
+          "max_queued_runs": "number",
+          "queued_runs": "number"
+        }
+      }
+    }
+  },
+  {
+    "call": "POST /v1/agent-teams/team_daily_steward/messages",
+    "status": 400,
+    "body": {
+      "error": {
+        "code": "string",
+        "correlation_id": "string",
+        "message": "string",
+        "recovery": "string",
+        "retryable": "boolean"
+      },
+      "spec_version": "string"
+    }
+  },
+  {
+    "call": "POST /v1/agent-teams/team_daily_steward/dispatch",
+    "status": 201,
+    "body": {
+      "accepted_at": "string",
+      "admission_status": "string",
+      "events_url": "string",
+      "poll_url": "string",
+      "queue_state": "string",
+      "receipt_ref": "string",
+      "replayed": "boolean",
+      "retry_after_ms": "number",
+      "run": {
+        "bot_ref": "string",
+        "created_at": "string",
+        "depth": "number",
+        "dispatched_by": {
+          "kind": "string",
+          "ref": "string"
+        },
+        "goal_ref": "string",
+        "hermes_run_id": "string",
+        "idempotency_key": "string",
+        "owner_ref": "string",
+        "queue_budget": "number",
+        "queue_claimed_at": "string",
+        "queue_enqueued_at": "string",
+        "queue_priority": "number",
+        "queue_state": "string",
+        "receipt_ref": "string",
+        "ref": "string",
+        "revision": "number",
+        "role": "string",
+        "session_authority": "string",
+        "spawned_by": "string",
+        "status": "string",
+        "summary": "string",
+        "team_ref": "string",
+        "template_name": "string",
+        "trigger": "string",
+        "turn_seq": "number",
+        "turn_status": "string",
+        "updated_at": "string"
+      },
+      "run_ref": "string",
+      "team": {
+        "created_at": "string",
+        "dependencies": [],
+        "display_name": "string",
+        "goal_ref": "string",
+        "handoffs": [
+          {
+            "from_member_ref": "string",
+            "handed_at": "string",
+            "handoff_ref": "string",
+            "status": "string",
+            "to_member_ref": "string"
+          }
+        ],
+        "lead_bot_ref": "string",
+        "members": [
+          {
+            "capabilities": [
+              "string"
+            ],
+            "joined_at": "string",
+            "kind": "string",
+            "max_concurrent_runs": "number",
+            "member_ref": "string",
+            "role": "string"
+          }
+        ],
+        "owner_ref": "string",
+        "policy": {
+          "approval_tier_ceiling": "number",
+          "budget_units": "number",
+          "escalation": "string",
+          "max_concurrent_runs": "number"
+        },
+        "purpose": "string",
+        "revision": "number",
+        "schema": "string",
+        "state": "string",
+        "team_ref": "string",
+        "updated_at": "string",
+        "usage": {
+          "active_runs": "number",
+          "budget_reserved": "number",
+          "budget_used": "number",
+          "max_queued_runs": "number",
+          "queued_runs": "number"
+        }
+      }
+    }
+  },
+  {
+    "call": "POST /v1/agent-teams/team_daily_steward/dispatch",
+    "status": 200,
+    "body": {
+      "accepted_at": "string",
+      "admission_status": "string",
+      "events_url": "string",
+      "poll_url": "string",
+      "queue_state": "string",
+      "receipt_ref": "string",
+      "replayed": "boolean",
+      "retry_after_ms": "number",
+      "run": {
+        "bot_ref": "string",
+        "created_at": "string",
+        "depth": "number",
+        "dispatched_by": {
+          "kind": "string",
+          "ref": "string"
+        },
+        "goal_ref": "string",
+        "hermes_run_id": "string",
+        "idempotency_key": "string",
+        "owner_ref": "string",
+        "queue_budget": "number",
+        "queue_claimed_at": "string",
+        "queue_enqueued_at": "string",
+        "queue_priority": "number",
+        "queue_state": "string",
+        "receipt_ref": "string",
+        "ref": "string",
+        "revision": "number",
+        "role": "string",
+        "session_authority": "string",
+        "spawned_by": "string",
+        "status": "string",
+        "summary": "string",
+        "team_ref": "string",
+        "template_name": "string",
+        "trigger": "string",
+        "turn_seq": "number",
+        "turn_status": "string",
+        "updated_at": "string"
+      },
+      "run_ref": "string",
+      "team": {
+        "created_at": "string",
+        "dependencies": [],
+        "display_name": "string",
+        "goal_ref": "string",
+        "handoffs": [
+          {
+            "from_member_ref": "string",
+            "handed_at": "string",
+            "handoff_ref": "string",
+            "status": "string",
+            "to_member_ref": "string"
+          }
+        ],
+        "lead_bot_ref": "string",
+        "members": [
+          {
+            "capabilities": [
+              "string"
+            ],
+            "joined_at": "string",
+            "kind": "string",
+            "max_concurrent_runs": "number",
+            "member_ref": "string",
+            "role": "string"
+          }
+        ],
+        "owner_ref": "string",
+        "policy": {
+          "approval_tier_ceiling": "number",
+          "budget_units": "number",
+          "escalation": "string",
+          "max_concurrent_runs": "number"
+        },
+        "purpose": "string",
+        "revision": "number",
+        "schema": "string",
+        "state": "string",
+        "team_ref": "string",
+        "updated_at": "string",
+        "usage": {
+          "active_runs": "number",
+          "budget_reserved": "number",
+          "budget_used": "number",
+          "max_queued_runs": "number",
+          "queued_runs": "number"
+        }
+      }
+    }
+  },
+  {
+    "call": "POST /v1/bots",
+    "status": 400,
+    "body": {
+      "error": {
+        "code": "string",
+        "correlation_id": "string",
+        "message": "string",
+        "recovery": "string",
+        "retryable": "boolean"
+      },
+      "spec_version": "string"
+    }
+  },
+  {
+    "call": "POST /v1/bots",
+    "status": 201,
+    "body": {
+      "bot": {
+        "archetype_id": "string",
+        "authority": "string",
+        "avatar_hue": "number",
+        "bot_ref": "string",
+        "canonical_chat_ref": "string",
+        "delivery_state": "string",
+        "display_name": "string",
+        "domain": "string",
+        "editable": "boolean",
+        "feeling": {
+          "energy_label": "string",
+          "mood_label": "string",
+          "relation_label": "string",
+          "schema": "string",
+          "sleeping": "boolean",
+          "state_sentence": "string",
+          "time_sentence": "string",
+          "updated_at": "string"
+        },
+        "job": "string",
+        "last_active_at": "string",
+        "lifecycle": "string",
+        "live_owner_state": "string",
+        "manifest_digest": "string",
+        "mechanisms": {
+          "delivery": {
+            "allow_ghost": "boolean",
+            "allow_retract": "boolean",
+            "debounce_ms": "number",
+            "ghost_rate_pct": "number",
+            "im_pacing": "string",
+            "interrupt_policy": "string",
+            "max_bubble_chars": "number",
+            "max_bubbles": "number",
+            "retract_rate_pct": "number",
+            "web_pacing": "string"
+          },
+          "execution": {
+            "autonomy_ceiling": "number",
+            "chat_model_tier": "string",
+            "colloquial_approval_ask": "boolean",
+            "daily_budget_units": "number",
+            "default_runtime_ref": "string",
+            "deliver_model_tier": "string",
+            "over_budget_policy": "string",
+            "silent_background_runs": "boolean",
+            "worktree_isolation": "string"
+          },
+          "group": {
+            "friction_targets": [],
+            "max_group_sentences": "number",
+            "privacy_firewall": "string",
+            "snipe_keywords": [
+              "string"
+            ],
+            "speak_trigger": "string"
+          },
+          "memory": {
+            "candidate_hits_to_promote": "number",
+            "honor_never_mention": "boolean",
+            "lens_topics": [
+              "string"
+            ],
+            "scopes": [
+              "string"
+            ],
+            "sleep_consolidation": "boolean",
+            "write_threshold": "number"
+          },
+          "wake": {
+            "cron_specs": [
+              "string"
+            ],
+            "daily_proactive_cap": "number",
+            "quiet_hours": {
+              "end_hour": "number",
+              "start_hour": "number"
+            },
+            "require_concrete_fact": "boolean",
+            "unresponded_backoff_hours": "number",
+            "watcher_sources": [
+              "string"
+            ]
+          }
+        },
+        "owner_ref": "string",
+        "persona": {
+          "age_feel": "string",
+          "catchphrases": [
+            "string"
+          ],
+          "dialect": "string",
+          "few_shot_examples": [
+            {
+              "reply": "string",
+              "user": "string"
+            }
+          ],
+          "gender": "string",
+          "motto": "string",
+          "realism_tier": "string",
+          "redlines": [
+            "string"
+          ],
+          "spice_level": "number",
+          "strictness": "string"
+        },
+        "queue": {
+          "active_runs": "number",
+          "budget_reserved": "number",
+          "max_concurrent_runs": "number",
+          "max_queued_runs": "number",
+          "queue_paused": "boolean",
+          "queued_runs": "number"
+        },
+        "revision": "number",
+        "role_summary": "string",
+        "runs_30d": "number",
+        "runtime_ref": "string",
+        "status_note": "string",
+        "success_rate": "null",
+        "updated_at": "string"
+      },
+      "snapshot": {
+        "action_intents": [
+          {
+            "approval_expires_at": "string",
+            "assistant_session_id": "string",
+            "correlation_id": "string",
+            "created_at": "string",
+            "effect": "string",
+            "explicitness": "string",
+            "goal_ref": "string",
+            "grounding_state": "string",
+            "idempotency_key": "string",
+            "origin": "string",
+            "owner_ref": "string",
+            "payload_digest": "string",
+            "preview_summary": "string",
+            "preview_title": "string",
+            "redacted_preview": "string",
+            "required_authentication": "string",
+            "resource_id": "string",
+            "revision": "number",
+            "risk_tier": "number",
+            "sensitivity": "string",
+            "source_refs": [
+              "string"
+            ],
+            "status": "string",
+            "target_owner": "string",
+            "updated_at": "string"
+          }
+        ],
+        "agent_teams": [
+          {
+            "created_at": "string",
+            "dependencies": [],
+            "display_name": "string",
+            "goal_ref": "string",
+            "handoffs": [
+              {
+                "from_member_ref": "string",
+                "handed_at": "string",
+                "handoff_ref": "string",
+                "status": "string",
+                "to_member_ref": "string"
+              }
+            ],
+            "lead_bot_ref": "string",
+            "members": [
+              {
+                "capabilities": [
+                  "string"
+                ],
+                "joined_at": "string",
+                "kind": "string",
+                "max_concurrent_runs": "number",
+                "member_ref": "string",
+                "role": "string"
+              }
+            ],
+            "owner_ref": "string",
+            "policy": {
+              "approval_tier_ceiling": "number",
+              "budget_units": "number",
+              "escalation": "string",
+              "max_concurrent_runs": "number"
+            },
+            "purpose": "string",
+            "revision": "number",
+            "schema": "string",
+            "state": "string",
+            "team_ref": "string",
+            "updated_at": "string",
+            "usage": {
+              "active_runs": "number",
+              "budget_reserved": "number",
+              "budget_used": "number",
+              "max_queued_runs": "number",
+              "queued_runs": "number"
+            }
+          }
+        ],
+        "approvals": [],
+        "artifacts_recent": [
+          {
+            "artifact_ref": "string",
+            "content_path": "string",
+            "created_at": "string",
+            "goal_ref": "string",
+            "kind": "string",
+            "mime": "string",
+            "preview": {
+              "excerpt": "string",
+              "row_count": "number"
+            },
+            "revision": "number",
+            "run_ref": "string",
+            "schema": "string",
+            "sensitivity": "string",
+            "size_bytes": "number",
+            "step_ref": "string",
+            "team_ref": "string",
+            "title": "string"
+          }
+        ],
+        "bots": [
+          {
+            "appearance": {
+              "accessories": [
+                "string"
+              ],
+              "actions": [
+                "object"
+              ],
+              "bindings": {
+                "done": "string"
+              },
+              "body": {
+                "ears": "string",
+                "head": "string",
+                "limbs": "string",
+                "proportions": "object",
+                "size": "number",
+                "torso": "string"
+              },
+              "face": {
+                "eyes": "string",
+                "mouth": "string"
+              },
+              "palette": {
+                "accent_hue": "number",
+                "hue": "number",
+                "tone": "string"
+              },
+              "posture": "string",
+              "v": "number"
+            },
+            "archetype_id": "string",
+            "authority": "string",
+            "avatar_hue": "number",
+            "bot_ref": "string",
+            "canonical_chat_ref": "string",
+            "delivery_state": "string",
+            "display_name": "string",
+            "domain": "string",
+            "editable": "boolean",
+            "feeling": {
+              "energy_label": "string",
+              "mood_label": "string",
+              "relation_label": "string",
+              "schema": "string",
+              "sleeping": "boolean",
+              "state_sentence": "string",
+              "time_sentence": "string",
+              "updated_at": "string"
+            },
+            "job": "string",
+            "last_active_at": "string",
+            "last_delivery_ref": "string",
+            "last_message": {
+              "at": "string",
+              "author_kind": "string",
+              "preview": "string"
+            },
+            "lifecycle": "string",
+            "live_owner_state": "string",
+            "manifest_digest": "string",
+            "mechanisms": {
+              "delivery": {
+                "allow_ghost": "boolean",
+                "allow_retract": "boolean",
+                "debounce_ms": "number",
+                "ghost_rate_pct": "number",
+                "im_pacing": "string",
+                "interrupt_policy": "string",
+                "max_bubble_chars": "number",
+                "max_bubbles": "number",
+                "retract_rate_pct": "number",
+                "web_pacing": "string"
+              },
+              "execution": {
+                "autonomy_ceiling": "number",
+                "chat_model_tier": "string",
+                "colloquial_approval_ask": "boolean",
+                "daily_budget_units": "number",
+                "default_runtime_ref": "string",
+                "deliver_model_tier": "string",
+                "over_budget_policy": "string",
+                "silent_background_runs": "boolean",
+                "worktree_isolation": "string"
+              },
+              "group": {
+                "friction_targets": [],
+                "max_group_sentences": "number",
+                "privacy_firewall": "string",
+                "snipe_keywords": [
+                  "string"
+                ],
+                "speak_trigger": "string"
+              },
+              "memory": {
+                "candidate_hits_to_promote": "number",
+                "honor_never_mention": "boolean",
+                "lens_topics": [
+                  "string"
+                ],
+                "scopes": [
+                  "string"
+                ],
+                "sleep_consolidation": "boolean",
+                "write_threshold": "number"
+              },
+              "wake": {
+                "cron_specs": [
+                  "string"
+                ],
+                "daily_proactive_cap": "number",
+                "quiet_hours": "object",
+                "require_concrete_fact": "boolean",
+                "unresponded_backoff_hours": "number",
+                "watcher_sources": [
+                  "string"
+                ]
+              }
+            },
+            "owner_ref": "string",
+            "persona": {
+              "age_feel": "string",
+              "catchphrases": [
+                "string"
+              ],
+              "dialect": "string",
+              "few_shot_examples": [
+                "object"
+              ],
+              "gender": "string",
+              "motto": "string",
+              "realism_tier": "string",
+              "redlines": [
+                "string"
+              ],
+              "spice_level": "number",
+              "strictness": "string"
+            },
+            "queue": {
+              "active_runs": "number",
+              "budget_reserved": "number",
+              "max_concurrent_runs": "number",
+              "max_queued_runs": "number",
+              "queue_paused": "boolean",
+              "queued_runs": "number"
+            },
+            "revision": "number",
+            "role_summary": "string",
+            "runs_30d": "number",
+            "runtime_ref": "string",
+            "status_note": "string",
+            "success_rate": "null",
+            "updated_at": "string"
+          }
+        ],
+        "checkpoints_recent": [
+          {
+            "artifact_ref": "string",
+            "base_commit_sha": "string",
+            "checkpoint_ref": "string",
+            "commit_sha": "string",
+            "created_at": "string",
+            "diff_summary": {
+              "changed_files": [
+                "string"
+              ],
+              "deletions": "number",
+              "insertions": "number",
+              "summary_text": "string"
+            },
+            "git_ref": "string",
+            "label": "string",
+            "owner_ref": "string",
+            "run_ref": "string",
+            "schema": "string",
+            "seq": "number",
+            "tree_sha": "string",
+            "worktree_ref": "string"
+          }
+        ],
+        "commitment_loops": [
+          {
+            "at_risk_reasons": [
+              "string"
+            ],
+            "due_at": "string",
+            "goal_ref": "string",
+            "last_receipt_ref": "string",
+            "loop_id": "string",
+            "next_action": "string",
+            "objective_summary": "string",
+            "owner_ref": "string",
+            "redacted_preview": "string",
+            "ref": "string",
+            "revision": "number",
+            "sensitivity": "string",
+            "source_refs": [
+              "string"
+            ],
+            "status": "string",
+            "target_owner": "string",
+            "title": "string",
+            "updated_at": "string"
+          }
+        ],
+        "cursor": "string",
+        "device_locked": "boolean",
+        "devices": [
+          {
+            "capabilities": [
+              "string"
+            ],
+            "device_id": "string",
+            "device_label": "string",
+            "last_seen_at": "string",
+            "owner_ref": "string",
+            "revision": "number",
+            "status": "string",
+            "surface": "string",
+            "trust_tier": "string"
+          }
+        ],
+        "generated_at": "string",
+        "goals": [
+          {
+            "budget_remaining": "number",
+            "cooldown_until": "string",
+            "created_at": "string",
+            "digest": "string",
+            "next_check_at": "string",
+            "owner_ref": "string",
+            "ref": "string",
+            "revision": "number",
+            "status": "string",
+            "success_criteria": "string",
+            "title": "string",
+            "updated_at": "string"
+          }
+        ],
+        "grounding_overview": {
+          "active_source_count": "number",
+          "filtered_invalid_count": "number",
+          "note": "string",
+          "state": "string"
+        },
+        "herdr_panes": [
+          {
+            "agent_ref": "string",
+            "agent_session_ref": "string",
+            "attention": {
+              "needs_you": "boolean",
+              "turn_seq": "number"
+            },
+            "controller_owner": "string",
+            "events_lost": "boolean",
+            "last_seen_at": "string",
+            "owner_ref": "string",
+            "pane_ref": "string",
+            "resume_capability": "string",
+            "source": "string",
+            "state": "string",
+            "state_seq": "number",
+            "workspace_ref": "string"
+          }
+        ],
+        "inbox_triage": [
+          {
+            "needs_you": "boolean",
+            "reason": "string",
+            "schema": "string",
+            "subtitle": "string",
+            "target_kind": "string",
+            "target_ref": "string",
+            "title": "string",
+            "turn_seq": "number",
+            "updated_at": "string"
+          }
+        ],
+        "notifications": [
+          {
+            "allowed_actions": [
+              {
+                "action_id": "string",
+                "authentication_requirement": "string",
+                "expires_at": "string",
+                "kind": "string",
+                "label": "string",
+                "lock_screen_safe": "boolean",
+                "risk_tier": "number"
+              }
+            ],
+            "category": "string",
+            "commitment_loop_id": "string",
+            "full_summary": "string",
+            "notification_id": "string",
+            "owner_ref": "string",
+            "redacted_preview": "string",
+            "revision": "number",
+            "sensitivity": "string",
+            "title": "string",
+            "updated_at": "string"
+          }
+        ],
+        "observations": [
+          {
+            "created_at": "string",
+            "goal_ref": "string",
+            "kind": "string",
+            "owner_ref": "string",
+            "ref": "string",
+            "source_event_id": "string",
+            "status": "string",
+            "summary": "string"
+          }
+        ],
+        "proposals": [
+          {
+            "bot_ref": "string",
+            "created_at": "string",
+            "options": [
+              {
+                "impact": "object",
+                "label": "string",
+                "option_id": "string",
+                "risk_tier": "string"
+              }
+            ],
+            "proposal_ref": "string",
+            "proposer": {
+              "kind": "string",
+              "ref": "string"
+            },
+            "revision": "number",
+            "run_ref": "string",
+            "schema": "string",
+            "status": "string",
+            "summary": "string",
+            "team_ref": "string",
+            "title": "string",
+            "updated_at": "string"
+          }
+        ],
+        "runs": [
+          {
+            "accepted_at": "string",
+            "admission_status": "string",
+            "attention": {
+              "needs_you": "boolean",
+              "reason": "string",
+              "turn_seq": "number"
+            },
+            "correlation_id": "string",
+            "created_at": "string",
+            "events_url": "string",
+            "goal_ref": "string",
+            "hermes_run_id": "string",
+            "idempotency_key": "string",
+            "owner_ref": "string",
+            "poll_url": "string",
+            "queue_state": "string",
+            "receipt_ref": "string",
+            "ref": "string",
+            "retry_after_ms": "number",
+            "revision": "number",
+            "role": "string",
+            "run_ref": "string",
+            "session_authority": "string",
+            "status": "string",
+            "step_summary": {
+              "current_kind": "string",
+              "current_title": "string",
+              "done": "number",
+              "source": "string"
+            },
+            "summary": "string",
+            "trigger": "string",
+            "updated_at": "string"
+          }
+        ],
+        "schema": "string",
+        "todos": [
+          {
+            "artifact_refs": [],
+            "assignee": {
+              "kind": "string",
+              "ref": "string"
+            },
+            "blocked_by": [],
+            "board_pos": {
+              "lane": "string",
+              "x": "number",
+              "y": "number"
+            },
+            "body": "string",
+            "created_at": "string",
+            "due_at": "string",
+            "goal_ref": "string",
+            "kind": "string",
+            "owner_ref": "string",
+            "priority": "string",
+            "project_ref": "string",
+            "props": {
+              "effort": "string",
+              "points": "number"
+            },
+            "review_needed": "boolean",
+            "revision": "number",
+            "schema": "string",
+            "section_ref": "string",
+            "source": "string",
+            "start_at": "string",
+            "status": "string",
+            "status_note": "string",
+            "tags": [
+              "string"
+            ],
+            "title": "string",
+            "todo_ref": "string",
+            "updated_at": "string"
+          }
+        ],
+        "transcripts": [
+          {
+            "assistant_session_id": "string",
+            "created_at": "string",
+            "grounding_state": "string",
+            "owner_ref": "string",
+            "receipt_refs": [
+              "string"
+            ],
+            "redacted_preview": "string",
+            "sensitivity": "string",
+            "source_refs": [
+              "string"
+            ],
+            "status": "string",
+            "summary": "string",
+            "title": "string",
+            "transcript_id": "string"
+          }
+        ],
+        "wake_records": [
+          {
+            "assistant_session_id": "string",
+            "decision": "string",
+            "detected_at": "string",
+            "owner_ref": "string",
+            "reason_code": "string",
+            "suppressed_devices": [
+              "string"
+            ],
+            "wake_claim_id": "string",
+            "winning_device_id": "string"
+          }
+        ],
+        "worktrees": [
+          {
+            "active_writer_run_ref": "string",
+            "ahead_count": "number",
+            "base_branch": "string",
+            "behind_count": "number",
+            "branch": "string",
+            "created_at": "string",
+            "dirty_file_count": "number",
+            "latest_checkpoint_ref": "string",
+            "lease_status": "string",
+            "owner_ref": "string",
+            "readonly_run_refs": [
+              "string"
+            ],
+            "repo_name": "string",
+            "revision": "number",
+            "schema": "string",
+            "team_ref": "string",
+            "updated_at": "string",
+            "workspace_ref": "string",
+            "worktree_path_label": "string",
+            "worktree_ref": "string"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "call": "PATCH /v1/bots/bot_<new>",
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "string",
+        "correlation_id": "string",
+        "message": "string",
+        "recovery": "string",
+        "retryable": "boolean"
+      },
+      "spec_version": "string"
+    }
+  },
+  {
+    "call": "PATCH /v1/bots/bot_<new>",
+    "status": 200,
+    "body": {
+      "bot": {
+        "archetype_id": "string",
+        "authority": "string",
+        "avatar_hue": "number",
+        "bot_ref": "string",
+        "canonical_chat_ref": "string",
+        "delivery_state": "string",
+        "display_name": "string",
+        "domain": "string",
+        "editable": "boolean",
+        "feeling": {
+          "energy_label": "string",
+          "mood_label": "string",
+          "relation_label": "string",
+          "schema": "string",
+          "sleeping": "boolean",
+          "state_sentence": "string",
+          "time_sentence": "string",
+          "updated_at": "string"
+        },
+        "job": "string",
+        "last_active_at": "string",
+        "last_message": {
+          "at": "string",
+          "author_kind": "string",
+          "preview": "string"
+        },
+        "lifecycle": "string",
+        "live_owner_state": "string",
+        "manifest_digest": "string",
+        "mechanisms": {
+          "delivery": {
+            "allow_ghost": "boolean",
+            "allow_retract": "boolean",
+            "debounce_ms": "number",
+            "ghost_rate_pct": "number",
+            "im_pacing": "string",
+            "interrupt_policy": "string",
+            "max_bubble_chars": "number",
+            "max_bubbles": "number",
+            "retract_rate_pct": "number",
+            "web_pacing": "string"
+          },
+          "execution": {
+            "autonomy_ceiling": "number",
+            "chat_model_tier": "string",
+            "colloquial_approval_ask": "boolean",
+            "daily_budget_units": "number",
+            "default_runtime_ref": "string",
+            "deliver_model_tier": "string",
+            "over_budget_policy": "string",
+            "silent_background_runs": "boolean",
+            "worktree_isolation": "string"
+          },
+          "group": {
+            "friction_targets": [],
+            "max_group_sentences": "number",
+            "privacy_firewall": "string",
+            "snipe_keywords": [
+              "string"
+            ],
+            "speak_trigger": "string"
+          },
+          "memory": {
+            "candidate_hits_to_promote": "number",
+            "honor_never_mention": "boolean",
+            "lens_topics": [
+              "string"
+            ],
+            "scopes": [
+              "string"
+            ],
+            "sleep_consolidation": "boolean",
+            "write_threshold": "number"
+          },
+          "wake": {
+            "cron_specs": [
+              "string"
+            ],
+            "daily_proactive_cap": "number",
+            "quiet_hours": {
+              "end_hour": "number",
+              "start_hour": "number"
+            },
+            "require_concrete_fact": "boolean",
+            "unresponded_backoff_hours": "number",
+            "watcher_sources": [
+              "string"
+            ]
+          }
+        },
+        "owner_ref": "string",
+        "persona": {
+          "age_feel": "string",
+          "catchphrases": [
+            "string"
+          ],
+          "dialect": "string",
+          "few_shot_examples": [
+            {
+              "reply": "string",
+              "user": "string"
+            }
+          ],
+          "gender": "string",
+          "motto": "string",
+          "realism_tier": "string",
+          "redlines": [
+            "string"
+          ],
+          "spice_level": "number",
+          "strictness": "string"
+        },
+        "queue": {
+          "active_runs": "number",
+          "budget_reserved": "number",
+          "max_concurrent_runs": "number",
+          "max_queued_runs": "number",
+          "queue_paused": "boolean",
+          "queued_runs": "number"
+        },
+        "revision": "number",
+        "role_summary": "string",
+        "runs_30d": "number",
+        "runtime_ref": "string",
+        "status_note": "string",
+        "success_rate": "null",
+        "updated_at": "string"
+      },
+      "snapshot": {
+        "action_intents": [
+          {
+            "approval_expires_at": "string",
+            "assistant_session_id": "string",
+            "correlation_id": "string",
+            "created_at": "string",
+            "effect": "string",
+            "explicitness": "string",
+            "goal_ref": "string",
+            "grounding_state": "string",
+            "idempotency_key": "string",
+            "origin": "string",
+            "owner_ref": "string",
+            "payload_digest": "string",
+            "preview_summary": "string",
+            "preview_title": "string",
+            "redacted_preview": "string",
+            "required_authentication": "string",
+            "resource_id": "string",
+            "revision": "number",
+            "risk_tier": "number",
+            "sensitivity": "string",
+            "source_refs": [
+              "string"
+            ],
+            "status": "string",
+            "target_owner": "string",
+            "updated_at": "string"
+          }
+        ],
+        "agent_teams": [
+          {
+            "created_at": "string",
+            "dependencies": [],
+            "display_name": "string",
+            "goal_ref": "string",
+            "handoffs": [
+              {
+                "from_member_ref": "string",
+                "handed_at": "string",
+                "handoff_ref": "string",
+                "status": "string",
+                "to_member_ref": "string"
+              }
+            ],
+            "lead_bot_ref": "string",
+            "members": [
+              {
+                "capabilities": [
+                  "string"
+                ],
+                "joined_at": "string",
+                "kind": "string",
+                "max_concurrent_runs": "number",
+                "member_ref": "string",
+                "role": "string"
+              }
+            ],
+            "owner_ref": "string",
+            "policy": {
+              "approval_tier_ceiling": "number",
+              "budget_units": "number",
+              "escalation": "string",
+              "max_concurrent_runs": "number"
+            },
+            "purpose": "string",
+            "revision": "number",
+            "schema": "string",
+            "state": "string",
+            "team_ref": "string",
+            "updated_at": "string",
+            "usage": {
+              "active_runs": "number",
+              "budget_reserved": "number",
+              "budget_used": "number",
+              "max_queued_runs": "number",
+              "queued_runs": "number"
+            }
+          }
+        ],
+        "approvals": [],
+        "artifacts_recent": [
+          {
+            "artifact_ref": "string",
+            "content_path": "string",
+            "created_at": "string",
+            "goal_ref": "string",
+            "kind": "string",
+            "mime": "string",
+            "preview": {
+              "excerpt": "string",
+              "row_count": "number"
+            },
+            "revision": "number",
+            "run_ref": "string",
+            "schema": "string",
+            "sensitivity": "string",
+            "size_bytes": "number",
+            "step_ref": "string",
+            "team_ref": "string",
+            "title": "string"
+          }
+        ],
+        "bots": [
+          {
+            "appearance": {
+              "accessories": [
+                "string"
+              ],
+              "actions": [
+                "object"
+              ],
+              "bindings": {
+                "done": "string"
+              },
+              "body": {
+                "ears": "string",
+                "head": "string",
+                "limbs": "string",
+                "proportions": "object",
+                "size": "number",
+                "torso": "string"
+              },
+              "face": {
+                "eyes": "string",
+                "mouth": "string"
+              },
+              "palette": {
+                "accent_hue": "number",
+                "hue": "number",
+                "tone": "string"
+              },
+              "posture": "string",
+              "v": "number"
+            },
+            "archetype_id": "string",
+            "authority": "string",
+            "avatar_hue": "number",
+            "bot_ref": "string",
+            "canonical_chat_ref": "string",
+            "delivery_state": "string",
+            "display_name": "string",
+            "domain": "string",
+            "editable": "boolean",
+            "feeling": {
+              "energy_label": "string",
+              "mood_label": "string",
+              "relation_label": "string",
+              "schema": "string",
+              "sleeping": "boolean",
+              "state_sentence": "string",
+              "time_sentence": "string",
+              "updated_at": "string"
+            },
+            "job": "string",
+            "last_active_at": "string",
+            "last_delivery_ref": "string",
+            "last_message": {
+              "at": "string",
+              "author_kind": "string",
+              "preview": "string"
+            },
+            "lifecycle": "string",
+            "live_owner_state": "string",
+            "manifest_digest": "string",
+            "mechanisms": {
+              "delivery": {
+                "allow_ghost": "boolean",
+                "allow_retract": "boolean",
+                "debounce_ms": "number",
+                "ghost_rate_pct": "number",
+                "im_pacing": "string",
+                "interrupt_policy": "string",
+                "max_bubble_chars": "number",
+                "max_bubbles": "number",
+                "retract_rate_pct": "number",
+                "web_pacing": "string"
+              },
+              "execution": {
+                "autonomy_ceiling": "number",
+                "chat_model_tier": "string",
+                "colloquial_approval_ask": "boolean",
+                "daily_budget_units": "number",
+                "default_runtime_ref": "string",
+                "deliver_model_tier": "string",
+                "over_budget_policy": "string",
+                "silent_background_runs": "boolean",
+                "worktree_isolation": "string"
+              },
+              "group": {
+                "friction_targets": [],
+                "max_group_sentences": "number",
+                "privacy_firewall": "string",
+                "snipe_keywords": [
+                  "string"
+                ],
+                "speak_trigger": "string"
+              },
+              "memory": {
+                "candidate_hits_to_promote": "number",
+                "honor_never_mention": "boolean",
+                "lens_topics": [
+                  "string"
+                ],
+                "scopes": [
+                  "string"
+                ],
+                "sleep_consolidation": "boolean",
+                "write_threshold": "number"
+              },
+              "wake": {
+                "cron_specs": [
+                  "string"
+                ],
+                "daily_proactive_cap": "number",
+                "quiet_hours": "object",
+                "require_concrete_fact": "boolean",
+                "unresponded_backoff_hours": "number",
+                "watcher_sources": [
+                  "string"
+                ]
+              }
+            },
+            "owner_ref": "string",
+            "persona": {
+              "age_feel": "string",
+              "catchphrases": [
+                "string"
+              ],
+              "dialect": "string",
+              "few_shot_examples": [
+                "object"
+              ],
+              "gender": "string",
+              "motto": "string",
+              "realism_tier": "string",
+              "redlines": [
+                "string"
+              ],
+              "spice_level": "number",
+              "strictness": "string"
+            },
+            "queue": {
+              "active_runs": "number",
+              "budget_reserved": "number",
+              "max_concurrent_runs": "number",
+              "max_queued_runs": "number",
+              "queue_paused": "boolean",
+              "queued_runs": "number"
+            },
+            "revision": "number",
+            "role_summary": "string",
+            "runs_30d": "number",
+            "runtime_ref": "string",
+            "status_note": "string",
+            "success_rate": "null",
+            "updated_at": "string"
+          }
+        ],
+        "checkpoints_recent": [
+          {
+            "artifact_ref": "string",
+            "base_commit_sha": "string",
+            "checkpoint_ref": "string",
+            "commit_sha": "string",
+            "created_at": "string",
+            "diff_summary": {
+              "changed_files": [
+                "string"
+              ],
+              "deletions": "number",
+              "insertions": "number",
+              "summary_text": "string"
+            },
+            "git_ref": "string",
+            "label": "string",
+            "owner_ref": "string",
+            "run_ref": "string",
+            "schema": "string",
+            "seq": "number",
+            "tree_sha": "string",
+            "worktree_ref": "string"
+          }
+        ],
+        "commitment_loops": [
+          {
+            "at_risk_reasons": [
+              "string"
+            ],
+            "due_at": "string",
+            "goal_ref": "string",
+            "last_receipt_ref": "string",
+            "loop_id": "string",
+            "next_action": "string",
+            "objective_summary": "string",
+            "owner_ref": "string",
+            "redacted_preview": "string",
+            "ref": "string",
+            "revision": "number",
+            "sensitivity": "string",
+            "source_refs": [
+              "string"
+            ],
+            "status": "string",
+            "target_owner": "string",
+            "title": "string",
+            "updated_at": "string"
+          }
+        ],
+        "cursor": "string",
+        "device_locked": "boolean",
+        "devices": [
+          {
+            "capabilities": [
+              "string"
+            ],
+            "device_id": "string",
+            "device_label": "string",
+            "last_seen_at": "string",
+            "owner_ref": "string",
+            "revision": "number",
+            "status": "string",
+            "surface": "string",
+            "trust_tier": "string"
+          }
+        ],
+        "generated_at": "string",
+        "goals": [
+          {
+            "budget_remaining": "number",
+            "cooldown_until": "string",
+            "created_at": "string",
+            "digest": "string",
+            "next_check_at": "string",
+            "owner_ref": "string",
+            "ref": "string",
+            "revision": "number",
+            "status": "string",
+            "success_criteria": "string",
+            "title": "string",
+            "updated_at": "string"
+          }
+        ],
+        "grounding_overview": {
+          "active_source_count": "number",
+          "filtered_invalid_count": "number",
+          "note": "string",
+          "state": "string"
+        },
+        "herdr_panes": [
+          {
+            "agent_ref": "string",
+            "agent_session_ref": "string",
+            "attention": {
+              "needs_you": "boolean",
+              "turn_seq": "number"
+            },
+            "controller_owner": "string",
+            "events_lost": "boolean",
+            "last_seen_at": "string",
+            "owner_ref": "string",
+            "pane_ref": "string",
+            "resume_capability": "string",
+            "source": "string",
+            "state": "string",
+            "state_seq": "number",
+            "workspace_ref": "string"
+          }
+        ],
+        "inbox_triage": [
+          {
+            "needs_you": "boolean",
+            "reason": "string",
+            "schema": "string",
+            "subtitle": "string",
+            "target_kind": "string",
+            "target_ref": "string",
+            "title": "string",
+            "turn_seq": "number",
+            "updated_at": "string"
+          }
+        ],
+        "notifications": [
+          {
+            "allowed_actions": [
+              {
+                "action_id": "string",
+                "authentication_requirement": "string",
+                "expires_at": "string",
+                "kind": "string",
+                "label": "string",
+                "lock_screen_safe": "boolean",
+                "risk_tier": "number"
+              }
+            ],
+            "category": "string",
+            "commitment_loop_id": "string",
+            "full_summary": "string",
+            "notification_id": "string",
+            "owner_ref": "string",
+            "redacted_preview": "string",
+            "revision": "number",
+            "sensitivity": "string",
+            "title": "string",
+            "updated_at": "string"
+          }
+        ],
+        "observations": [
+          {
+            "created_at": "string",
+            "goal_ref": "string",
+            "kind": "string",
+            "owner_ref": "string",
+            "ref": "string",
+            "source_event_id": "string",
+            "status": "string",
+            "summary": "string"
+          }
+        ],
+        "proposals": [
+          {
+            "bot_ref": "string",
+            "created_at": "string",
+            "options": [
+              {
+                "impact": "object",
+                "label": "string",
+                "option_id": "string",
+                "risk_tier": "string"
+              }
+            ],
+            "proposal_ref": "string",
+            "proposer": {
+              "kind": "string",
+              "ref": "string"
+            },
+            "revision": "number",
+            "run_ref": "string",
+            "schema": "string",
+            "status": "string",
+            "summary": "string",
+            "team_ref": "string",
+            "title": "string",
+            "updated_at": "string"
+          }
+        ],
+        "runs": [
+          {
+            "accepted_at": "string",
+            "admission_status": "string",
+            "attention": {
+              "needs_you": "boolean",
+              "reason": "string",
+              "turn_seq": "number"
+            },
+            "correlation_id": "string",
+            "created_at": "string",
+            "events_url": "string",
+            "goal_ref": "string",
+            "hermes_run_id": "string",
+            "idempotency_key": "string",
+            "owner_ref": "string",
+            "poll_url": "string",
+            "queue_state": "string",
+            "receipt_ref": "string",
+            "ref": "string",
+            "retry_after_ms": "number",
+            "revision": "number",
+            "role": "string",
+            "run_ref": "string",
+            "session_authority": "string",
+            "status": "string",
+            "step_summary": {
+              "current_kind": "string",
+              "current_title": "string",
+              "done": "number",
+              "source": "string"
+            },
+            "summary": "string",
+            "trigger": "string",
+            "updated_at": "string"
+          }
+        ],
+        "schema": "string",
+        "todos": [
+          {
+            "artifact_refs": [],
+            "assignee": {
+              "kind": "string",
+              "ref": "string"
+            },
+            "blocked_by": [],
+            "board_pos": {
+              "lane": "string",
+              "x": "number",
+              "y": "number"
+            },
+            "body": "string",
+            "created_at": "string",
+            "due_at": "string",
+            "goal_ref": "string",
+            "kind": "string",
+            "owner_ref": "string",
+            "priority": "string",
+            "project_ref": "string",
+            "props": {
+              "effort": "string",
+              "points": "number"
+            },
+            "review_needed": "boolean",
+            "revision": "number",
+            "schema": "string",
+            "section_ref": "string",
+            "source": "string",
+            "start_at": "string",
+            "status": "string",
+            "status_note": "string",
+            "tags": [
+              "string"
+            ],
+            "title": "string",
+            "todo_ref": "string",
+            "updated_at": "string"
+          }
+        ],
+        "transcripts": [
+          {
+            "assistant_session_id": "string",
+            "created_at": "string",
+            "grounding_state": "string",
+            "owner_ref": "string",
+            "receipt_refs": [
+              "string"
+            ],
+            "redacted_preview": "string",
+            "sensitivity": "string",
+            "source_refs": [
+              "string"
+            ],
+            "status": "string",
+            "summary": "string",
+            "title": "string",
+            "transcript_id": "string"
+          }
+        ],
+        "wake_records": [
+          {
+            "assistant_session_id": "string",
+            "decision": "string",
+            "detected_at": "string",
+            "owner_ref": "string",
+            "reason_code": "string",
+            "suppressed_devices": [
+              "string"
+            ],
+            "wake_claim_id": "string",
+            "winning_device_id": "string"
+          }
+        ],
+        "worktrees": [
+          {
+            "active_writer_run_ref": "string",
+            "ahead_count": "number",
+            "base_branch": "string",
+            "behind_count": "number",
+            "branch": "string",
+            "created_at": "string",
+            "dirty_file_count": "number",
+            "latest_checkpoint_ref": "string",
+            "lease_status": "string",
+            "owner_ref": "string",
+            "readonly_run_refs": [
+              "string"
+            ],
+            "repo_name": "string",
+            "revision": "number",
+            "schema": "string",
+            "team_ref": "string",
+            "updated_at": "string",
+            "workspace_ref": "string",
+            "worktree_path_label": "string",
+            "worktree_ref": "string"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "call": "GET /v1/bot-chats/bot_hermes_steward/status",
+    "status": 200,
+    "body": {
+      "active_run_refs": [
+        "string"
+      ],
+      "bot_ref": "string",
+      "delivery_state": "string",
+      "last_message": {
+        "at": "string",
+        "author_kind": "string",
+        "preview": "string"
+      },
+      "live_owner_state": "string",
+      "projection_version": "string",
+      "queued_message_count": "number",
+      "status": "string"
+    }
+  },
+  {
+    "call": "GET /v1/bot-chats/bot_missing/status",
+    "status": 404,
+    "body": {
+      "error": "string"
+    }
+  },
+  {
+    "call": "POST /v1/bot-chats/bot_hermes_steward/messages",
+    "status": 200,
+    "body": {
+      "bot": {
+        "appearance": {
+          "accessories": [
+            "string"
+          ],
+          "actions": [
+            {
+              "duration_ms": "number",
+              "id": "string",
+              "loop": "boolean",
+              "name": "string",
+              "tracks": [
+                "object"
+              ]
+            }
+          ],
+          "bindings": {
+            "done": "string"
+          },
+          "body": {
+            "ears": "string",
+            "head": "string",
+            "limbs": "string",
+            "proportions": {
+              "arm": "number",
+              "head": "number",
+              "torso": "number"
+            },
+            "size": "number",
+            "torso": "string"
+          },
+          "face": {
+            "eyes": "string",
+            "mouth": "string"
+          },
+          "palette": {
+            "accent_hue": "number",
+            "hue": "number",
+            "tone": "string"
+          },
+          "posture": "string",
+          "v": "number"
+        },
+        "archetype_id": "string",
+        "authority": "string",
+        "avatar_hue": "number",
+        "bot_ref": "string",
+        "canonical_chat_ref": "string",
+        "delivery_state": "string",
+        "display_name": "string",
+        "domain": "string",
+        "editable": "boolean",
+        "feeling": {
+          "energy_label": "string",
+          "mood_label": "string",
+          "relation_label": "string",
+          "schema": "string",
+          "sleeping": "boolean",
+          "state_sentence": "string",
+          "time_sentence": "string",
+          "updated_at": "string"
+        },
+        "job": "string",
+        "last_active_at": "string",
+        "last_delivery_ref": "string",
+        "last_message": {
+          "at": "string",
+          "author_kind": "string",
+          "preview": "string"
+        },
+        "lifecycle": "string",
+        "live_owner_state": "string",
+        "manifest_digest": "string",
+        "mechanisms": {
+          "delivery": {
+            "allow_ghost": "boolean",
+            "allow_retract": "boolean",
+            "debounce_ms": "number",
+            "ghost_rate_pct": "number",
+            "im_pacing": "string",
+            "interrupt_policy": "string",
+            "max_bubble_chars": "number",
+            "max_bubbles": "number",
+            "retract_rate_pct": "number",
+            "web_pacing": "string"
+          },
+          "execution": {
+            "autonomy_ceiling": "number",
+            "chat_model_tier": "string",
+            "colloquial_approval_ask": "boolean",
+            "daily_budget_units": "number",
+            "default_runtime_ref": "string",
+            "deliver_model_tier": "string",
+            "over_budget_policy": "string",
+            "silent_background_runs": "boolean",
+            "worktree_isolation": "string"
+          },
+          "group": {
+            "friction_targets": [],
+            "max_group_sentences": "number",
+            "privacy_firewall": "string",
+            "snipe_keywords": [
+              "string"
+            ],
+            "speak_trigger": "string"
+          },
+          "memory": {
+            "candidate_hits_to_promote": "number",
+            "honor_never_mention": "boolean",
+            "lens_topics": [
+              "string"
+            ],
+            "scopes": [
+              "string"
+            ],
+            "sleep_consolidation": "boolean",
+            "write_threshold": "number"
+          },
+          "wake": {
+            "cron_specs": [
+              "string"
+            ],
+            "daily_proactive_cap": "number",
+            "quiet_hours": {
+              "end_hour": "number",
+              "start_hour": "number"
+            },
+            "require_concrete_fact": "boolean",
+            "unresponded_backoff_hours": "number",
+            "watcher_sources": [
+              "string"
+            ]
+          }
+        },
+        "owner_ref": "string",
+        "persona": {
+          "age_feel": "string",
+          "catchphrases": [
+            "string"
+          ],
+          "dialect": "string",
+          "few_shot_examples": [
+            {
+              "reply": "string",
+              "user": "string"
+            }
+          ],
+          "gender": "string",
+          "motto": "string",
+          "realism_tier": "string",
+          "redlines": [
+            "string"
+          ],
+          "spice_level": "number",
+          "strictness": "string"
+        },
+        "queue": {
+          "active_runs": "number",
+          "budget_reserved": "number",
+          "max_concurrent_runs": "number",
+          "max_queued_runs": "number",
+          "queue_paused": "boolean",
+          "queued_runs": "number"
+        },
+        "revision": "number",
+        "role_summary": "string",
+        "runs_30d": "number",
+        "runtime_ref": "string",
+        "status_note": "string",
+        "success_rate": "null",
+        "updated_at": "string"
+      },
+      "message": {
+        "author": {
+          "kind": "string"
+        },
+        "body": "string",
+        "created_at": "string",
+        "delivery_state": "string",
+        "kind": "string",
+        "message_ref": "string",
+        "schema": "string",
+        "seq": "number",
+        "thread": {
+          "kind": "string",
+          "ref": "string"
+        }
+      },
+      "snapshot": {
+        "action_intents": [
+          {
+            "approval_expires_at": "string",
+            "assistant_session_id": "string",
+            "correlation_id": "string",
+            "created_at": "string",
+            "effect": "string",
+            "explicitness": "string",
+            "goal_ref": "string",
+            "grounding_state": "string",
+            "idempotency_key": "string",
+            "origin": "string",
+            "owner_ref": "string",
+            "payload_digest": "string",
+            "preview_summary": "string",
+            "preview_title": "string",
+            "redacted_preview": "string",
+            "required_authentication": "string",
+            "resource_id": "string",
+            "revision": "number",
+            "risk_tier": "number",
+            "sensitivity": "string",
+            "source_refs": [
+              "string"
+            ],
+            "status": "string",
+            "target_owner": "string",
+            "updated_at": "string"
+          }
+        ],
+        "agent_teams": [
+          {
+            "created_at": "string",
+            "dependencies": [],
+            "display_name": "string",
+            "goal_ref": "string",
+            "handoffs": [
+              {
+                "from_member_ref": "string",
+                "handed_at": "string",
+                "handoff_ref": "string",
+                "status": "string",
+                "to_member_ref": "string"
+              }
+            ],
+            "lead_bot_ref": "string",
+            "members": [
+              {
+                "capabilities": [
+                  "string"
+                ],
+                "joined_at": "string",
+                "kind": "string",
+                "max_concurrent_runs": "number",
+                "member_ref": "string",
+                "role": "string"
+              }
+            ],
+            "owner_ref": "string",
+            "policy": {
+              "approval_tier_ceiling": "number",
+              "budget_units": "number",
+              "escalation": "string",
+              "max_concurrent_runs": "number"
+            },
+            "purpose": "string",
+            "revision": "number",
+            "schema": "string",
+            "state": "string",
+            "team_ref": "string",
+            "updated_at": "string",
+            "usage": {
+              "active_runs": "number",
+              "budget_reserved": "number",
+              "budget_used": "number",
+              "max_queued_runs": "number",
+              "queued_runs": "number"
+            }
+          }
+        ],
+        "approvals": [],
+        "artifacts_recent": [
+          {
+            "artifact_ref": "string",
+            "content_path": "string",
+            "created_at": "string",
+            "goal_ref": "string",
+            "kind": "string",
+            "mime": "string",
+            "preview": {
+              "excerpt": "string",
+              "row_count": "number"
+            },
+            "revision": "number",
+            "run_ref": "string",
+            "schema": "string",
+            "sensitivity": "string",
+            "size_bytes": "number",
+            "step_ref": "string",
+            "team_ref": "string",
+            "title": "string"
+          }
+        ],
+        "bots": [
+          {
+            "appearance": {
+              "accessories": [
+                "string"
+              ],
+              "actions": [
+                "object"
+              ],
+              "bindings": {
+                "done": "string"
+              },
+              "body": {
+                "ears": "string",
+                "head": "string",
+                "limbs": "string",
+                "proportions": "object",
+                "size": "number",
+                "torso": "string"
+              },
+              "face": {
+                "eyes": "string",
+                "mouth": "string"
+              },
+              "palette": {
+                "accent_hue": "number",
+                "hue": "number",
+                "tone": "string"
+              },
+              "posture": "string",
+              "v": "number"
+            },
+            "archetype_id": "string",
+            "authority": "string",
+            "avatar_hue": "number",
+            "bot_ref": "string",
+            "canonical_chat_ref": "string",
+            "delivery_state": "string",
+            "display_name": "string",
+            "domain": "string",
+            "editable": "boolean",
+            "feeling": {
+              "energy_label": "string",
+              "mood_label": "string",
+              "relation_label": "string",
+              "schema": "string",
+              "sleeping": "boolean",
+              "state_sentence": "string",
+              "time_sentence": "string",
+              "updated_at": "string"
+            },
+            "job": "string",
+            "last_active_at": "string",
+            "last_delivery_ref": "string",
+            "last_message": {
+              "at": "string",
+              "author_kind": "string",
+              "preview": "string"
+            },
+            "lifecycle": "string",
+            "live_owner_state": "string",
+            "manifest_digest": "string",
+            "mechanisms": {
+              "delivery": {
+                "allow_ghost": "boolean",
+                "allow_retract": "boolean",
+                "debounce_ms": "number",
+                "ghost_rate_pct": "number",
+                "im_pacing": "string",
+                "interrupt_policy": "string",
+                "max_bubble_chars": "number",
+                "max_bubbles": "number",
+                "retract_rate_pct": "number",
+                "web_pacing": "string"
+              },
+              "execution": {
+                "autonomy_ceiling": "number",
+                "chat_model_tier": "string",
+                "colloquial_approval_ask": "boolean",
+                "daily_budget_units": "number",
+                "default_runtime_ref": "string",
+                "deliver_model_tier": "string",
+                "over_budget_policy": "string",
+                "silent_background_runs": "boolean",
+                "worktree_isolation": "string"
+              },
+              "group": {
+                "friction_targets": [],
+                "max_group_sentences": "number",
+                "privacy_firewall": "string",
+                "snipe_keywords": [
+                  "string"
+                ],
+                "speak_trigger": "string"
+              },
+              "memory": {
+                "candidate_hits_to_promote": "number",
+                "honor_never_mention": "boolean",
+                "lens_topics": [
+                  "string"
+                ],
+                "scopes": [
+                  "string"
+                ],
+                "sleep_consolidation": "boolean",
+                "write_threshold": "number"
+              },
+              "wake": {
+                "cron_specs": [
+                  "string"
+                ],
+                "daily_proactive_cap": "number",
+                "quiet_hours": "object",
+                "require_concrete_fact": "boolean",
+                "unresponded_backoff_hours": "number",
+                "watcher_sources": [
+                  "string"
+                ]
+              }
+            },
+            "owner_ref": "string",
+            "persona": {
+              "age_feel": "string",
+              "catchphrases": [
+                "string"
+              ],
+              "dialect": "string",
+              "few_shot_examples": [
+                "object"
+              ],
+              "gender": "string",
+              "motto": "string",
+              "realism_tier": "string",
+              "redlines": [
+                "string"
+              ],
+              "spice_level": "number",
+              "strictness": "string"
+            },
+            "queue": {
+              "active_runs": "number",
+              "budget_reserved": "number",
+              "max_concurrent_runs": "number",
+              "max_queued_runs": "number",
+              "queue_paused": "boolean",
+              "queued_runs": "number"
+            },
+            "revision": "number",
+            "role_summary": "string",
+            "runs_30d": "number",
+            "runtime_ref": "string",
+            "status_note": "string",
+            "success_rate": "null",
+            "updated_at": "string"
+          }
+        ],
+        "checkpoints_recent": [
+          {
+            "artifact_ref": "string",
+            "base_commit_sha": "string",
+            "checkpoint_ref": "string",
+            "commit_sha": "string",
+            "created_at": "string",
+            "diff_summary": {
+              "changed_files": [
+                "string"
+              ],
+              "deletions": "number",
+              "insertions": "number",
+              "summary_text": "string"
+            },
+            "git_ref": "string",
+            "label": "string",
+            "owner_ref": "string",
+            "run_ref": "string",
+            "schema": "string",
+            "seq": "number",
+            "tree_sha": "string",
+            "worktree_ref": "string"
+          }
+        ],
+        "commitment_loops": [
+          {
+            "at_risk_reasons": [
+              "string"
+            ],
+            "due_at": "string",
+            "goal_ref": "string",
+            "last_receipt_ref": "string",
+            "loop_id": "string",
+            "next_action": "string",
+            "objective_summary": "string",
+            "owner_ref": "string",
+            "redacted_preview": "string",
+            "ref": "string",
+            "revision": "number",
+            "sensitivity": "string",
+            "source_refs": [
+              "string"
+            ],
+            "status": "string",
+            "target_owner": "string",
+            "title": "string",
+            "updated_at": "string"
+          }
+        ],
+        "cursor": "string",
+        "device_locked": "boolean",
+        "devices": [
+          {
+            "capabilities": [
+              "string"
+            ],
+            "device_id": "string",
+            "device_label": "string",
+            "last_seen_at": "string",
+            "owner_ref": "string",
+            "revision": "number",
+            "status": "string",
+            "surface": "string",
+            "trust_tier": "string"
+          }
+        ],
+        "generated_at": "string",
+        "goals": [
+          {
+            "budget_remaining": "number",
+            "cooldown_until": "string",
+            "created_at": "string",
+            "digest": "string",
+            "next_check_at": "string",
+            "owner_ref": "string",
+            "ref": "string",
+            "revision": "number",
+            "status": "string",
+            "success_criteria": "string",
+            "title": "string",
+            "updated_at": "string"
+          }
+        ],
+        "grounding_overview": {
+          "active_source_count": "number",
+          "filtered_invalid_count": "number",
+          "note": "string",
+          "state": "string"
+        },
+        "herdr_panes": [
+          {
+            "agent_ref": "string",
+            "agent_session_ref": "string",
+            "attention": {
+              "needs_you": "boolean",
+              "turn_seq": "number"
+            },
+            "controller_owner": "string",
+            "events_lost": "boolean",
+            "last_seen_at": "string",
+            "owner_ref": "string",
+            "pane_ref": "string",
+            "resume_capability": "string",
+            "source": "string",
+            "state": "string",
+            "state_seq": "number",
+            "workspace_ref": "string"
+          }
+        ],
+        "inbox_triage": [
+          {
+            "needs_you": "boolean",
+            "reason": "string",
+            "schema": "string",
+            "subtitle": "string",
+            "target_kind": "string",
+            "target_ref": "string",
+            "title": "string",
+            "turn_seq": "number",
+            "updated_at": "string"
+          }
+        ],
+        "notifications": [
+          {
+            "allowed_actions": [
+              {
+                "action_id": "string",
+                "authentication_requirement": "string",
+                "expires_at": "string",
+                "kind": "string",
+                "label": "string",
+                "lock_screen_safe": "boolean",
+                "risk_tier": "number"
+              }
+            ],
+            "category": "string",
+            "commitment_loop_id": "string",
+            "full_summary": "string",
+            "notification_id": "string",
+            "owner_ref": "string",
+            "redacted_preview": "string",
+            "revision": "number",
+            "sensitivity": "string",
+            "title": "string",
+            "updated_at": "string"
+          }
+        ],
+        "observations": [
+          {
+            "created_at": "string",
+            "goal_ref": "string",
+            "kind": "string",
+            "owner_ref": "string",
+            "ref": "string",
+            "source_event_id": "string",
+            "status": "string",
+            "summary": "string"
+          }
+        ],
+        "proposals": [
+          {
+            "bot_ref": "string",
+            "created_at": "string",
+            "options": [
+              {
+                "impact": "object",
+                "label": "string",
+                "option_id": "string",
+                "risk_tier": "string"
+              }
+            ],
+            "proposal_ref": "string",
+            "proposer": {
+              "kind": "string",
+              "ref": "string"
+            },
+            "revision": "number",
+            "run_ref": "string",
+            "schema": "string",
+            "status": "string",
+            "summary": "string",
+            "team_ref": "string",
+            "title": "string",
+            "updated_at": "string"
+          }
+        ],
+        "runs": [
+          {
+            "accepted_at": "string",
+            "admission_status": "string",
+            "attention": {
+              "needs_you": "boolean",
+              "reason": "string",
+              "turn_seq": "number"
+            },
+            "correlation_id": "string",
+            "created_at": "string",
+            "events_url": "string",
+            "goal_ref": "string",
+            "hermes_run_id": "string",
+            "idempotency_key": "string",
+            "owner_ref": "string",
+            "poll_url": "string",
+            "queue_state": "string",
+            "receipt_ref": "string",
+            "ref": "string",
+            "retry_after_ms": "number",
+            "revision": "number",
+            "role": "string",
+            "run_ref": "string",
+            "session_authority": "string",
+            "status": "string",
+            "step_summary": {
+              "current_kind": "string",
+              "current_title": "string",
+              "done": "number",
+              "source": "string"
+            },
+            "summary": "string",
+            "trigger": "string",
+            "updated_at": "string"
+          }
+        ],
+        "schema": "string",
+        "todos": [
+          {
+            "artifact_refs": [],
+            "assignee": {
+              "kind": "string",
+              "ref": "string"
+            },
+            "blocked_by": [],
+            "board_pos": {
+              "lane": "string",
+              "x": "number",
+              "y": "number"
+            },
+            "body": "string",
+            "created_at": "string",
+            "due_at": "string",
+            "goal_ref": "string",
+            "kind": "string",
+            "owner_ref": "string",
+            "priority": "string",
+            "project_ref": "string",
+            "props": {
+              "effort": "string",
+              "points": "number"
+            },
+            "review_needed": "boolean",
+            "revision": "number",
+            "schema": "string",
+            "section_ref": "string",
+            "source": "string",
+            "start_at": "string",
+            "status": "string",
+            "status_note": "string",
+            "tags": [
+              "string"
+            ],
+            "title": "string",
+            "todo_ref": "string",
+            "updated_at": "string"
+          }
+        ],
+        "transcripts": [
+          {
+            "assistant_session_id": "string",
+            "created_at": "string",
+            "grounding_state": "string",
+            "owner_ref": "string",
+            "receipt_refs": [
+              "string"
+            ],
+            "redacted_preview": "string",
+            "sensitivity": "string",
+            "source_refs": [
+              "string"
+            ],
+            "status": "string",
+            "summary": "string",
+            "title": "string",
+            "transcript_id": "string"
+          }
+        ],
+        "wake_records": [
+          {
+            "assistant_session_id": "string",
+            "decision": "string",
+            "detected_at": "string",
+            "owner_ref": "string",
+            "reason_code": "string",
+            "suppressed_devices": [
+              "string"
+            ],
+            "wake_claim_id": "string",
+            "winning_device_id": "string"
+          }
+        ],
+        "worktrees": [
+          {
+            "active_writer_run_ref": "string",
+            "ahead_count": "number",
+            "base_branch": "string",
+            "behind_count": "number",
+            "branch": "string",
+            "created_at": "string",
+            "dirty_file_count": "number",
+            "latest_checkpoint_ref": "string",
+            "lease_status": "string",
+            "owner_ref": "string",
+            "readonly_run_refs": [
+              "string"
+            ],
+            "repo_name": "string",
+            "revision": "number",
+            "schema": "string",
+            "team_ref": "string",
+            "updated_at": "string",
+            "workspace_ref": "string",
+            "worktree_path_label": "string",
+            "worktree_ref": "string"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "call": "GET /v1/bot-chats/bot_hermes_steward/messages?limit=3",
+    "status": 200,
+    "body": {
+      "has_more": "boolean",
+      "messages": [
+        {
+          "author": {
+            "kind": "string"
+          },
+          "body": "string",
+          "created_at": "string",
+          "delivery_state": "string",
+          "kind": "string",
+          "message_ref": "string",
+          "schema": "string",
+          "seq": "number",
+          "thread": {
+            "kind": "string",
+            "ref": "string"
+          }
+        }
+      ],
+      "next_after_seq": "number"
+    }
+  },
+  {
+    "call": "GET /v1/bot-chats/bot_hermes_steward/commands",
+    "status": 200,
+    "body": {
+      "commands": [
+        {
+          "description": "string",
+          "name": "string",
+          "scope": "string"
+        }
+      ],
+      "runtime_ref": "string",
+      "thread": {
+        "kind": "string",
+        "ref": "string"
+      }
+    }
+  },
+  {
+    "call": "POST /v1/bot-chats/bot_hermes_steward/fork",
+    "status": 201,
+    "body": {
+      "bot": {
+        "appearance": {
+          "accessories": [
+            "string"
+          ],
+          "actions": [
+            {
+              "duration_ms": "number",
+              "id": "string",
+              "loop": "boolean",
+              "name": "string",
+              "tracks": [
+                "object"
+              ]
+            }
+          ],
+          "bindings": {
+            "done": "string"
+          },
+          "body": {
+            "ears": "string",
+            "head": "string",
+            "limbs": "string",
+            "proportions": {
+              "arm": "number",
+              "head": "number",
+              "torso": "number"
+            },
+            "size": "number",
+            "torso": "string"
+          },
+          "face": {
+            "eyes": "string",
+            "mouth": "string"
+          },
+          "palette": {
+            "accent_hue": "number",
+            "hue": "number",
+            "tone": "string"
+          },
+          "posture": "string",
+          "v": "number"
+        },
+        "archetype_id": "string",
+        "authority": "string",
+        "avatar_hue": "number",
+        "bot_ref": "string",
+        "canonical_chat_ref": "string",
+        "delivery_state": "string",
+        "display_name": "string",
+        "domain": "string",
+        "editable": "boolean",
+        "feeling": {
+          "energy_label": "string",
+          "mood_label": "string",
+          "relation_label": "string",
+          "schema": "string",
+          "sleeping": "boolean",
+          "state_sentence": "string",
+          "time_sentence": "string",
+          "updated_at": "string"
+        },
+        "forked_from": {
+          "at": "string",
+          "bot_ref": "string",
+          "message_ref": "string"
+        },
+        "job": "string",
+        "last_active_at": "string",
+        "last_message": {
+          "at": "string",
+          "author_kind": "string",
+          "preview": "string"
+        },
+        "lifecycle": "string",
+        "live_owner_state": "string",
+        "manifest_digest": "string",
+        "mechanisms": {
+          "delivery": {
+            "allow_ghost": "boolean",
+            "allow_retract": "boolean",
+            "debounce_ms": "number",
+            "ghost_rate_pct": "number",
+            "im_pacing": "string",
+            "interrupt_policy": "string",
+            "max_bubble_chars": "number",
+            "max_bubbles": "number",
+            "retract_rate_pct": "number",
+            "web_pacing": "string"
+          },
+          "execution": {
+            "autonomy_ceiling": "number",
+            "chat_model_tier": "string",
+            "colloquial_approval_ask": "boolean",
+            "daily_budget_units": "number",
+            "default_runtime_ref": "string",
+            "deliver_model_tier": "string",
+            "over_budget_policy": "string",
+            "silent_background_runs": "boolean",
+            "worktree_isolation": "string"
+          },
+          "group": {
+            "friction_targets": [],
+            "max_group_sentences": "number",
+            "privacy_firewall": "string",
+            "snipe_keywords": [
+              "string"
+            ],
+            "speak_trigger": "string"
+          },
+          "memory": {
+            "candidate_hits_to_promote": "number",
+            "honor_never_mention": "boolean",
+            "lens_topics": [
+              "string"
+            ],
+            "scopes": [
+              "string"
+            ],
+            "sleep_consolidation": "boolean",
+            "write_threshold": "number"
+          },
+          "wake": {
+            "cron_specs": [
+              "string"
+            ],
+            "daily_proactive_cap": "number",
+            "quiet_hours": {
+              "end_hour": "number",
+              "start_hour": "number"
+            },
+            "require_concrete_fact": "boolean",
+            "unresponded_backoff_hours": "number",
+            "watcher_sources": [
+              "string"
+            ]
+          }
+        },
+        "owner_ref": "string",
+        "persona": {
+          "age_feel": "string",
+          "catchphrases": [
+            "string"
+          ],
+          "dialect": "string",
+          "few_shot_examples": [
+            {
+              "reply": "string",
+              "user": "string"
+            }
+          ],
+          "gender": "string",
+          "motto": "string",
+          "realism_tier": "string",
+          "redlines": [
+            "string"
+          ],
+          "spice_level": "number",
+          "strictness": "string"
+        },
+        "queue": {
+          "active_runs": "number",
+          "budget_reserved": "number",
+          "max_concurrent_runs": "number",
+          "max_queued_runs": "number",
+          "queue_paused": "boolean",
+          "queued_runs": "number"
+        },
+        "revision": "number",
+        "role_summary": "string",
+        "runs_30d": "number",
+        "runtime_ref": "string",
+        "status_note": "string",
+        "success_rate": "null",
+        "updated_at": "string"
+      },
+      "replayed": "boolean",
+      "snapshot": {
+        "action_intents": [
+          {
+            "approval_expires_at": "string",
+            "assistant_session_id": "string",
+            "correlation_id": "string",
+            "created_at": "string",
+            "effect": "string",
+            "explicitness": "string",
+            "goal_ref": "string",
+            "grounding_state": "string",
+            "idempotency_key": "string",
+            "origin": "string",
+            "owner_ref": "string",
+            "payload_digest": "string",
+            "preview_summary": "string",
+            "preview_title": "string",
+            "redacted_preview": "string",
+            "required_authentication": "string",
+            "resource_id": "string",
+            "revision": "number",
+            "risk_tier": "number",
+            "sensitivity": "string",
+            "source_refs": [
+              "string"
+            ],
+            "status": "string",
+            "target_owner": "string",
+            "updated_at": "string"
+          }
+        ],
+        "agent_teams": [
+          {
+            "created_at": "string",
+            "dependencies": [],
+            "display_name": "string",
+            "goal_ref": "string",
+            "handoffs": [
+              {
+                "from_member_ref": "string",
+                "handed_at": "string",
+                "handoff_ref": "string",
+                "status": "string",
+                "to_member_ref": "string"
+              }
+            ],
+            "lead_bot_ref": "string",
+            "members": [
+              {
+                "capabilities": [
+                  "string"
+                ],
+                "joined_at": "string",
+                "kind": "string",
+                "max_concurrent_runs": "number",
+                "member_ref": "string",
+                "role": "string"
+              }
+            ],
+            "owner_ref": "string",
+            "policy": {
+              "approval_tier_ceiling": "number",
+              "budget_units": "number",
+              "escalation": "string",
+              "max_concurrent_runs": "number"
+            },
+            "purpose": "string",
+            "revision": "number",
+            "schema": "string",
+            "state": "string",
+            "team_ref": "string",
+            "updated_at": "string",
+            "usage": {
+              "active_runs": "number",
+              "budget_reserved": "number",
+              "budget_used": "number",
+              "max_queued_runs": "number",
+              "queued_runs": "number"
+            }
+          }
+        ],
+        "approvals": [],
+        "artifacts_recent": [
+          {
+            "artifact_ref": "string",
+            "content_path": "string",
+            "created_at": "string",
+            "goal_ref": "string",
+            "kind": "string",
+            "mime": "string",
+            "preview": {
+              "excerpt": "string",
+              "row_count": "number"
+            },
+            "revision": "number",
+            "run_ref": "string",
+            "schema": "string",
+            "sensitivity": "string",
+            "size_bytes": "number",
+            "step_ref": "string",
+            "team_ref": "string",
+            "title": "string"
+          }
+        ],
+        "bots": [
+          {
+            "appearance": {
+              "accessories": [
+                "string"
+              ],
+              "actions": [
+                "object"
+              ],
+              "bindings": {
+                "done": "string"
+              },
+              "body": {
+                "ears": "string",
+                "head": "string",
+                "limbs": "string",
+                "proportions": "object",
+                "size": "number",
+                "torso": "string"
+              },
+              "face": {
+                "eyes": "string",
+                "mouth": "string"
+              },
+              "palette": {
+                "accent_hue": "number",
+                "hue": "number",
+                "tone": "string"
+              },
+              "posture": "string",
+              "v": "number"
+            },
+            "archetype_id": "string",
+            "authority": "string",
+            "avatar_hue": "number",
+            "bot_ref": "string",
+            "canonical_chat_ref": "string",
+            "delivery_state": "string",
+            "display_name": "string",
+            "domain": "string",
+            "editable": "boolean",
+            "feeling": {
+              "energy_label": "string",
+              "mood_label": "string",
+              "relation_label": "string",
+              "schema": "string",
+              "sleeping": "boolean",
+              "state_sentence": "string",
+              "time_sentence": "string",
+              "updated_at": "string"
+            },
+            "job": "string",
+            "last_active_at": "string",
+            "last_delivery_ref": "string",
+            "last_message": {
+              "at": "string",
+              "author_kind": "string",
+              "preview": "string"
+            },
+            "lifecycle": "string",
+            "live_owner_state": "string",
+            "manifest_digest": "string",
+            "mechanisms": {
+              "delivery": {
+                "allow_ghost": "boolean",
+                "allow_retract": "boolean",
+                "debounce_ms": "number",
+                "ghost_rate_pct": "number",
+                "im_pacing": "string",
+                "interrupt_policy": "string",
+                "max_bubble_chars": "number",
+                "max_bubbles": "number",
+                "retract_rate_pct": "number",
+                "web_pacing": "string"
+              },
+              "execution": {
+                "autonomy_ceiling": "number",
+                "chat_model_tier": "string",
+                "colloquial_approval_ask": "boolean",
+                "daily_budget_units": "number",
+                "default_runtime_ref": "string",
+                "deliver_model_tier": "string",
+                "over_budget_policy": "string",
+                "silent_background_runs": "boolean",
+                "worktree_isolation": "string"
+              },
+              "group": {
+                "friction_targets": [],
+                "max_group_sentences": "number",
+                "privacy_firewall": "string",
+                "snipe_keywords": [
+                  "string"
+                ],
+                "speak_trigger": "string"
+              },
+              "memory": {
+                "candidate_hits_to_promote": "number",
+                "honor_never_mention": "boolean",
+                "lens_topics": [
+                  "string"
+                ],
+                "scopes": [
+                  "string"
+                ],
+                "sleep_consolidation": "boolean",
+                "write_threshold": "number"
+              },
+              "wake": {
+                "cron_specs": [
+                  "string"
+                ],
+                "daily_proactive_cap": "number",
+                "quiet_hours": "object",
+                "require_concrete_fact": "boolean",
+                "unresponded_backoff_hours": "number",
+                "watcher_sources": [
+                  "string"
+                ]
+              }
+            },
+            "owner_ref": "string",
+            "persona": {
+              "age_feel": "string",
+              "catchphrases": [
+                "string"
+              ],
+              "dialect": "string",
+              "few_shot_examples": [
+                "object"
+              ],
+              "gender": "string",
+              "motto": "string",
+              "realism_tier": "string",
+              "redlines": [
+                "string"
+              ],
+              "spice_level": "number",
+              "strictness": "string"
+            },
+            "queue": {
+              "active_runs": "number",
+              "budget_reserved": "number",
+              "max_concurrent_runs": "number",
+              "max_queued_runs": "number",
+              "queue_paused": "boolean",
+              "queued_runs": "number"
+            },
+            "revision": "number",
+            "role_summary": "string",
+            "runs_30d": "number",
+            "runtime_ref": "string",
+            "status_note": "string",
+            "success_rate": "null",
+            "updated_at": "string"
+          }
+        ],
+        "checkpoints_recent": [
+          {
+            "artifact_ref": "string",
+            "base_commit_sha": "string",
+            "checkpoint_ref": "string",
+            "commit_sha": "string",
+            "created_at": "string",
+            "diff_summary": {
+              "changed_files": [
+                "string"
+              ],
+              "deletions": "number",
+              "insertions": "number",
+              "summary_text": "string"
+            },
+            "git_ref": "string",
+            "label": "string",
+            "owner_ref": "string",
+            "run_ref": "string",
+            "schema": "string",
+            "seq": "number",
+            "tree_sha": "string",
+            "worktree_ref": "string"
+          }
+        ],
+        "commitment_loops": [
+          {
+            "at_risk_reasons": [
+              "string"
+            ],
+            "due_at": "string",
+            "goal_ref": "string",
+            "last_receipt_ref": "string",
+            "loop_id": "string",
+            "next_action": "string",
+            "objective_summary": "string",
+            "owner_ref": "string",
+            "redacted_preview": "string",
+            "ref": "string",
+            "revision": "number",
+            "sensitivity": "string",
+            "source_refs": [
+              "string"
+            ],
+            "status": "string",
+            "target_owner": "string",
+            "title": "string",
+            "updated_at": "string"
+          }
+        ],
+        "cursor": "string",
+        "device_locked": "boolean",
+        "devices": [
+          {
+            "capabilities": [
+              "string"
+            ],
+            "device_id": "string",
+            "device_label": "string",
+            "last_seen_at": "string",
+            "owner_ref": "string",
+            "revision": "number",
+            "status": "string",
+            "surface": "string",
+            "trust_tier": "string"
+          }
+        ],
+        "generated_at": "string",
+        "goals": [
+          {
+            "budget_remaining": "number",
+            "cooldown_until": "string",
+            "created_at": "string",
+            "digest": "string",
+            "next_check_at": "string",
+            "owner_ref": "string",
+            "ref": "string",
+            "revision": "number",
+            "status": "string",
+            "success_criteria": "string",
+            "title": "string",
+            "updated_at": "string"
+          }
+        ],
+        "grounding_overview": {
+          "active_source_count": "number",
+          "filtered_invalid_count": "number",
+          "note": "string",
+          "state": "string"
+        },
+        "herdr_panes": [
+          {
+            "agent_ref": "string",
+            "agent_session_ref": "string",
+            "attention": {
+              "needs_you": "boolean",
+              "turn_seq": "number"
+            },
+            "controller_owner": "string",
+            "events_lost": "boolean",
+            "last_seen_at": "string",
+            "owner_ref": "string",
+            "pane_ref": "string",
+            "resume_capability": "string",
+            "source": "string",
+            "state": "string",
+            "state_seq": "number",
+            "workspace_ref": "string"
+          }
+        ],
+        "inbox_triage": [
+          {
+            "needs_you": "boolean",
+            "reason": "string",
+            "schema": "string",
+            "subtitle": "string",
+            "target_kind": "string",
+            "target_ref": "string",
+            "title": "string",
+            "turn_seq": "number",
+            "updated_at": "string"
+          }
+        ],
+        "notifications": [
+          {
+            "allowed_actions": [
+              {
+                "action_id": "string",
+                "authentication_requirement": "string",
+                "expires_at": "string",
+                "kind": "string",
+                "label": "string",
+                "lock_screen_safe": "boolean",
+                "risk_tier": "number"
+              }
+            ],
+            "category": "string",
+            "commitment_loop_id": "string",
+            "full_summary": "string",
+            "notification_id": "string",
+            "owner_ref": "string",
+            "redacted_preview": "string",
+            "revision": "number",
+            "sensitivity": "string",
+            "title": "string",
+            "updated_at": "string"
+          }
+        ],
+        "observations": [
+          {
+            "created_at": "string",
+            "goal_ref": "string",
+            "kind": "string",
+            "owner_ref": "string",
+            "ref": "string",
+            "source_event_id": "string",
+            "status": "string",
+            "summary": "string"
+          }
+        ],
+        "proposals": [
+          {
+            "bot_ref": "string",
+            "created_at": "string",
+            "options": [
+              {
+                "impact": "object",
+                "label": "string",
+                "option_id": "string",
+                "risk_tier": "string"
+              }
+            ],
+            "proposal_ref": "string",
+            "proposer": {
+              "kind": "string",
+              "ref": "string"
+            },
+            "revision": "number",
+            "run_ref": "string",
+            "schema": "string",
+            "status": "string",
+            "summary": "string",
+            "team_ref": "string",
+            "title": "string",
+            "updated_at": "string"
+          }
+        ],
+        "runs": [
+          {
+            "accepted_at": "string",
+            "admission_status": "string",
+            "attention": {
+              "needs_you": "boolean",
+              "reason": "string",
+              "turn_seq": "number"
+            },
+            "correlation_id": "string",
+            "created_at": "string",
+            "events_url": "string",
+            "goal_ref": "string",
+            "hermes_run_id": "string",
+            "idempotency_key": "string",
+            "owner_ref": "string",
+            "poll_url": "string",
+            "queue_state": "string",
+            "receipt_ref": "string",
+            "ref": "string",
+            "retry_after_ms": "number",
+            "revision": "number",
+            "role": "string",
+            "run_ref": "string",
+            "session_authority": "string",
+            "status": "string",
+            "step_summary": {
+              "current_kind": "string",
+              "current_title": "string",
+              "done": "number",
+              "source": "string"
+            },
+            "summary": "string",
+            "trigger": "string",
+            "updated_at": "string"
+          }
+        ],
+        "schema": "string",
+        "todos": [
+          {
+            "artifact_refs": [],
+            "assignee": {
+              "kind": "string",
+              "ref": "string"
+            },
+            "blocked_by": [],
+            "board_pos": {
+              "lane": "string",
+              "x": "number",
+              "y": "number"
+            },
+            "body": "string",
+            "created_at": "string",
+            "due_at": "string",
+            "goal_ref": "string",
+            "kind": "string",
+            "owner_ref": "string",
+            "priority": "string",
+            "project_ref": "string",
+            "props": {
+              "effort": "string",
+              "points": "number"
+            },
+            "review_needed": "boolean",
+            "revision": "number",
+            "schema": "string",
+            "section_ref": "string",
+            "source": "string",
+            "start_at": "string",
+            "status": "string",
+            "status_note": "string",
+            "tags": [
+              "string"
+            ],
+            "title": "string",
+            "todo_ref": "string",
+            "updated_at": "string"
+          }
+        ],
+        "transcripts": [
+          {
+            "assistant_session_id": "string",
+            "created_at": "string",
+            "grounding_state": "string",
+            "owner_ref": "string",
+            "receipt_refs": [
+              "string"
+            ],
+            "redacted_preview": "string",
+            "sensitivity": "string",
+            "source_refs": [
+              "string"
+            ],
+            "status": "string",
+            "summary": "string",
+            "title": "string",
+            "transcript_id": "string"
+          }
+        ],
+        "wake_records": [
+          {
+            "assistant_session_id": "string",
+            "decision": "string",
+            "detected_at": "string",
+            "owner_ref": "string",
+            "reason_code": "string",
+            "suppressed_devices": [
+              "string"
+            ],
+            "wake_claim_id": "string",
+            "winning_device_id": "string"
+          }
+        ],
+        "worktrees": [
+          {
+            "active_writer_run_ref": "string",
+            "ahead_count": "number",
+            "base_branch": "string",
+            "behind_count": "number",
+            "branch": "string",
+            "created_at": "string",
+            "dirty_file_count": "number",
+            "latest_checkpoint_ref": "string",
+            "lease_status": "string",
+            "owner_ref": "string",
+            "readonly_run_refs": [
+              "string"
+            ],
+            "repo_name": "string",
+            "revision": "number",
+            "schema": "string",
+            "team_ref": "string",
+            "updated_at": "string",
+            "workspace_ref": "string",
+            "worktree_path_label": "string",
+            "worktree_ref": "string"
+          }
+        ]
+      }
+    }
+  },
+  {
+    "call": "GET /v1/bot-chats/connector:conn_missing/messages",
+    "status": 404,
+    "body": {
+      "error": {
+        "code": "string",
+        "correlation_id": "string",
+        "message": "string",
+        "recovery": "string",
+        "retryable": "boolean"
+      },
+      "spec_version": "string"
+    }
+  }
+]

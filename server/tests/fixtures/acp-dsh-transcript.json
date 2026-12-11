@@ -1,0 +1,18 @@
+[
+  { "sessionUpdate": "agent_thought_chunk", "content": { "type": "text", "text": "Need to list files. " } },
+  { "sessionUpdate": "plan", "entries": [
+    { "content": "List files", "priority": "high", "status": "in_progress" },
+    { "content": "Reply", "priority": "low", "status": "pending" }
+  ] },
+  { "sessionUpdate": "tool_call", "toolCallId": "tc_1", "title": "ls -la", "kind": "execute", "status": "pending", "rawInput": { "command": "ls -la" } },
+  { "sessionUpdate": "tool_call_update", "toolCallId": "tc_1", "status": "in_progress" },
+  { "sessionUpdate": "tool_call_update", "toolCallId": "tc_1", "status": "completed", "content": [
+    { "type": "content", "content": { "type": "text", "text": "a.txt\nb.txt" } }
+  ] },
+  { "sessionUpdate": "tool_call", "toolCallId": "tc_2", "title": "Edit a.txt", "kind": "edit", "status": "completed", "locations": [{ "path": "/tmp/a.txt" }], "content": [
+    { "type": "diff", "path": "/tmp/a.txt", "oldText": "old", "newText": "new key sk-abcdefgh12345678" }
+  ] },
+  { "sessionUpdate": "future_unknown_update", "foo": 1 },
+  { "sessionUpdate": "tool_call", "title": "no id" },
+  { "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": "done" } }
+]

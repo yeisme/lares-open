@@ -1,0 +1,40 @@
+{
+  "name": "@yeisme/dsh-personal-assistant",
+  "version": "0.1.0-rc.1",
+  "private": true,
+  "description": "DeepSeek Harness bridge for Personal Assistant: official global page, conversation right-pane companion and the buffered /api/pa-bridge/rpc fetch route.",
+  "type": "module",
+  "main": "./src/index.ts",
+  "exports": {
+    ".": "./src/index.ts",
+    "./client": "./src/client.tsx",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "cordis.patch.yml",
+    "README.md"
+  ],
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": []
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/cordis": "^4.0.4"
+  },
+  "engines": {
+    "dsh": "0.2.1-rc.2",
+    "node": ">=22.19.0"
+  }
+}

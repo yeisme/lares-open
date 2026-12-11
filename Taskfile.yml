@@ -1,0 +1,122 @@
+version: '3'
+
+vars:
+  PORT: '{{.PORT | default "28878"}}'
+  WT_PORT: '{{.WT_PORT | default "28879"}}'
+  HERMES_MODE: '{{.HERMES_MODE | default "fake"}}'
+
+tasks:
+  dev:
+    desc: Start Lares unified server
+    cmds:
+      - bun run dev
+
+  dev:web:
+    desc: Start Lares Web dev server
+    cmds:
+      - bun run dev:live
+
+  dev:live:
+    desc: Start live dev preview (real herdr + dsh ACP backend, vite :4238 on 0.0.0.0)
+    cmds:
+      - ./scripts/dev-live.sh {{.CLI_ARGS | default "all"}}
+
+  up:
+    desc: Start Lares control plane in background (intranet mode)
+    cmds:
+      - ./server/scripts/start-intranet.sh
+
+  down:
+    desc: Stop Lares control plane
+    cmds:
+      - ./server/scripts/stop-intranet.sh
+
+  health:
+    desc: Probe healthz and readyz endpoints
+    cmds:
+      - curl -fsS http://127.0.0.1:{{.PORT}}/healthz
+      - curl -fsS http://127.0.0.1:{{.PORT}}/readyz
+
+  test:
+    desc: Run all unit and integration tests (no race detection)
+    cmds:
+      - bun run test
+
+  lint:
+    desc: Run TypeScript typecheck and UI/oxlint gates
+    cmds:
+      - bun run typecheck
+      - bun run lint
+
+  build:
+    desc: Build Web dist and lares-node binaries
+    cmds:
+      - bun run build
+
+  build:desktop:
+    desc: Build native desktop host binary
+    cmds:
+      - bun run build:desktop
+
+  build:all:
+    desc: Build Web dist, lares-node binaries, and native desktop host
+    cmds:
+      - bun run build
+      - bun run build:desktop
+
+  compose:up:
+    desc: Start full PostgreSQL Compose stack (docker/nerdctl/podman)
+    cmds:
+      - ./install.sh --mode=postgres
+
+  compose:pglite:
+    desc: Start lightweight single-container PGlite Compose stack (docker/nerdctl/podman)
+    cmds:
+      - ./install.sh --mode=pglite
+
+  compose:down:
+    desc: Stop Compose stack (docker/nerdctl/podman)
+    cmds:
+      - |
+        if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
+          docker compose down
+          docker compose -f compose.pglite.yml down
+        elif command -v nerdctl >/dev/null 2>&1 && nerdctl compose version >/dev/null 2>&1; then
+          nerdctl compose down
+          nerdctl compose -f compose.pglite.yml down
+        elif command -v podman >/dev/null 2>&1 && podman compose version >/dev/null 2>&1; then
+          podman compose down
+          podman compose -f compose.pglite.yml down
+        else
+          echo "No container compose engine found (tried: docker, nerdctl, podman)." >&2
+          exit 1
+        fi
+
+  version:check:
+    desc: Verify version consistency across monorepo manifests
+    cmds:
+      - node scripts/sync-version.mjs --check
+
+  notices:check:
+    desc: Verify third-party dependency licenses against THIRD_PARTY_NOTICES.md
+    cmds:
+      - node scripts/third-party-notices.mjs --check
+
+  ci:local:
+    desc: Run full local CI checks without race detection
+    cmds:
+      - bun run typecheck
+      - bun run lint
+      - node scripts/check-docs.mjs
+      - node scripts/sync-version.mjs --check
+      - node scripts/third-party-notices.mjs --check
+      - bun run build:web
+      - node scripts/check-bundle-budget.mjs
+      - bun run test:server
+      - bun run test:client
+      - bun run test:go
+
+  verify:
+    desc: Run unified verification evidence bundle
+    cmds:
+      - bun run verify

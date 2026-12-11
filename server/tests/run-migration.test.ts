@@ -1,0 +1,6 @@
+import { describe, expect, test } from 'bun:test'
+import { sql } from 'drizzle-orm'
+import { createPgliteAssistantDb } from '../src/db/client.js'
+import { ASSISTANT_RUN_KERNEL_SCHEMA_CHECKSUM, ASSISTANT_RUN_KERNEL_SCHEMA_VERSION, migrateAssistantDb } from '../src/db/migrate.js'
+import { createKernelDbPorts } from '../src/run-kernel/db-adapter.js'
+describe('run-kernel additive migration', () => { test('creates canonical tables and checksum', async () => { const opened = await createPgliteAssistantDb('memory://'); try { await migrateAssistantDb(opened.db); const ledger = await opened.db.execute(sql.raw('SELECT checksum FROM assistant_schema_migrations WHERE version = ' + "'" + ASSISTANT_RUN_KERNEL_SCHEMA_VERSION + "'")) as unknown as Array<{ checksum: string }>; expect(ledger[0]?.checksum).toBe(ASSISTANT_RUN_KERNEL_SCHEMA_CHECKSUM); const ports = createKernelDbPorts(opened.db); expect((await ports.runs.admit({ owner_ref: 'owner-a', run_ref: 'run-mig-1', command_ref: 'cmd-a', payload_digest: 'sha256:a' })).replayed).toBe(false); expect((await ports.runs.admit({ owner_ref: 'owner-a', run_ref: 'run-mig-1', command_ref: 'cmd-a', payload_digest: 'sha256:a' })).replayed).toBe(true); } finally { await opened.close() } }) })

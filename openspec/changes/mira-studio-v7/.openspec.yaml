@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-10
+goal: 以悬浮胶囊壳层、能力诚实多 Agent 编排、纯 7-Agent 配额与四根零重型壳工作台支柱交付 Mira Studio v7 的可验证验收合同。
+affected_areas:
+  - apps/web
+  - packages/api-client
+  - packages/api-mocks
+  - server
+  - docs
+x-depends-on:
+  - lares-web-vnext-beeswarm-v1

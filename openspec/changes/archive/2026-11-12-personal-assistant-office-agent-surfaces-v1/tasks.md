@@ -1,0 +1,27 @@
+# Tasks：Personal Assistant 全平台客户端实施清单
+
+- [x] 1.1 [CONTRACT] 扩展 `packages/contracts`、`packages/client-core` 与 原 BFF 客户端（支持 `rt_pa_native`、Memory、PromptApp、Plugin、Pairing、Realtime、Interactive Artifacts 及契约派生 mock 场景），补齐未知枚举 fail-closed 与锁屏脱敏单测。
+  - Parallel Lane: T2 (after T1)
+  - Verification: `cd client/personal-assistant && bun run typecheck && bun run test:unit`
+  - Expected: 新增合同类型、解析器与状态机单测 100% 通过，零未知枚举放行。
+  - Recheck: 检查 `localStorage` 白名单守卫与 `unknown` 零盲目重试守卫未被破坏。
+- [x] 1.2 [FRONTEND] 升级 `packages/ui-kit` 与 `apps/web`：实现 `Needs You` 统一侧栏、Herdr 对话/终端翻转与可点击提问卡、分屏 Office Canvas/Artifacts、Prompt Apps 中心、可编辑 Memory 中心、云端实时语音条与 CSP 隔离插件 UI 槽。
+  - Parallel Lane: T6 (after T2)
+  - Verification: `cd client/personal-assistant && bun run typecheck && bun run lint && bun run test:unit && bun run build && bun run test:e2e`
+  - Expected: 4 视口（1440×900、1280×800、1024×768、390×844）Playwright E2E 与 `@axe-core/playwright` 零 serious/critical 告警，`check-ui-selectors.mjs` 零违规。
+  - Recheck: 检查所有颜色与间距均使用 `@theme` 语义变量，隔离帧不含 `allow-same-origin`。
+- [x] 1.3 [FRONTEND] 构建 `client/personal-assistant/desktop/` MyGo 原生桌面端（`mygo.config.ts`、纯 Go `CGO_ENABLED=0` 宿主、本机 PGlite 守护进程管理、热键悬浮窗、系统托盘、截屏、`pa-local://` 回环桥、锁屏联动）及 Go 测试。
+  - Parallel Lane: T7 (parallel with T8, after T6)
+  - Verification: `cd client/personal-assistant/desktop && CGO_ENABLED=0 go test ./... && node build.mjs --prepare`
+  - Expected: Go 宿主测试（生命周期、CSP、CallerWindow 守卫、`pa-local://` Range 服务、锁屏状态联动）全绿，静态嵌入资源准备成功。
+  - Recheck: 确认未引入任何 cgo 依赖且不读写旧客户端私有路径。
+- [x] 1.4 [FRONTEND] 构建 `apps/mobile` 移动端配对伴侣壳（LAN 直连 + E2EE 中继配对、Needs You 移动审批与窄屏终端条）与 `packages/dsh-plugin`（`@yeisme/dsh-personal-assistant` Cordis 桥接插件与隔离宿主合成探针）。
+  - Parallel Lane: T8 (parallel with T7, after T6)
+  - Verification: `cd client/personal-assistant && bun run typecheck && bun run test:unit && bun test packages/dsh-plugin/tests`
+  - Expected: E2EE 配对加解密向量测试、移动布局单测与 DSH 插件表面挂载/卸载/fetch 路由探针全绿。
+  - Recheck: 确认 DSH 插件未使用 `ctx.connection.rpc.handle`、未在启动时调 `selectPanel`、`zh/en` 词条齐全。
+- [x] 1.5 [INTEGRATION] 与 `agent/personal-assistant` 真后端完成跨端联调，执行 `bun run verify` 产出脱敏六件套浏览器与桌面证据包。
+  - Parallel Lane: T9 (after T4, T5, T7, T8)
+  - Verification: `cd client/personal-assistant && bun run verify`
+  - Expected: 跨端实时对话、Office Canvas、Prompt Apps、Memory、连接器配置与插件沙箱 UI 全链路通过，六件套证据落盘。
+  - Recheck: 核对 `temp/integration-test-runs/<run-id>/summary.json` 与脱敏校验结果。

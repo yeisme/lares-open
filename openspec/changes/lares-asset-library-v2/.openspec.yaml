@@ -1,0 +1,13 @@
+schema: spec-driven
+created: 2026-11-29
+goal: 冻结 Lares 资产库 v2 M1 的跨包契约与可回滚实现边界
+affected_areas:
+  - packages/contracts
+  - packages/client-core
+  - packages/api-client
+initiative: lares-asset-library-v2
+skip_specs: false
+retire_capabilities: []
+x-depends_on:
+  - lares-spatial-asset-canvas-v1
+  - lares-asset-hub-v1

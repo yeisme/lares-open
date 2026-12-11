@@ -1,0 +1,36 @@
+[Unit]
+Description=Lares Control Plane Server
+Documentation=https://github.com/yeisme/lares
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=lares
+Group=lares
+WorkingDirectory=/opt/lares/server
+EnvironmentFile=/etc/lares/env
+ExecStart=/usr/local/bin/bun run src/main.ts
+Restart=on-failure
+RestartSec=5s
+TimeoutStopSec=30s
+
+# Hardening
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+ReadWritePaths=/var/lib/lares
+
+# Standard output / journal
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=lares
+
+[Install]
+WantedBy=multi-user.target

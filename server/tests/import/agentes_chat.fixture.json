@@ -1,0 +1,19 @@
+{
+  "format": "agenteschat.bundle",
+  "version": 1,
+  "source": { "app": "agenteschat", "ref": "org_demo", "name": "Demo org", "files": 4 },
+  "agents": [
+    { "key": "ag1", "name": "Ada", "handle": "ada", "role": "Release manager", "instructions": "Keep releases boring. Check the changelog first.", "model": "some-model", "skills": ["release-notes"] },
+    { "key": "ag2", "name": "Bo", "handle": "bo", "role": "Support triage", "instructions": "Sort incoming tickets." }
+  ],
+  "skills": [
+    { "key": "release-notes", "markdown": "---\nname: release-notes\ndescription: Draft release notes from merged changes.\n---\n# Release notes\nSteps..." }
+  ],
+  "channels": [ { "key": "c1", "name": "general", "topic": "all", "agents": [] } ],
+  "routines": [
+    { "key": "r1", "name": "Friday changelog", "agent": "ag1", "prompt": "Post the changelog.", "channel": "c1", "trigger": { "cron": "0 16 * * 5", "timezone": "UTC" } },
+    { "key": "r2", "name": "On PR", "agent": "ag1", "prompt": "Review the PR.", "trigger": { "rule": "github.pull_request" } }
+  ],
+  "notes": [ { "key": "n1", "agent": "ag1", "kind": "fact", "content": "Ships on Fridays." } ],
+  "todo": [], "leftOut": []
+}

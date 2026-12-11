@@ -1,0 +1,21 @@
+{
+  "name": "@pa/mobile-native",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-rewrite Capacitor iOS/Android native shell scaffold for Lares Mobile Companion (reuses apps/web/dist).",
+  "exports": {
+    ".": "./src/native-bridge.ts",
+    "./config": "./capacitor.config.ts"
+  },
+  "scripts": {
+    "build:web": "bun run --cwd ../web build",
+    "sync": "npx --yes @capacitor/cli sync",
+    "add:ios": "npx --yes @capacitor/cli add ios",
+    "add:android": "npx --yes @capacitor/cli add android",
+    "ios": "npx --yes @capacitor/cli open ios",
+    "android": "npx --yes @capacitor/cli open android",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "bun test tests/native-bridge.test.ts"
+  }
+}

@@ -1,0 +1,13 @@
+schema: spec-driven
+created: 2026-12-08
+goal: 统一 Web vNext 目录树、混合蜂群及商业分发的跨端验收合同。
+affected_areas:
+  - apps/web
+  - server
+  - packages/contracts
+  - packages/client-core
+  - packages/api-client
+  - packages/api-mocks
+  - docs
+x-depends-on:
+  - lares-wave15-closeout-and-herdr-bridge-v1

@@ -1,0 +1,30 @@
+schema: spec-driven
+created: 2026-12-03
+goal: 收敛 Lares 控制面冗余栈（非 Git 运行内核与检查点、统一 TriggerDispatcher、ChannelGateway 与连接器/收件箱收敛、core.ts 四域模块化拆分、AgentTeam 与垂直开关隔离），夯实 Wave 16（P2）生产级控制面基座。
+affected_areas:
+  - server/src/run-kernel
+  - server/src/core.ts
+  - server/src/goals
+  - server/src/runs
+  - server/src/subagents
+  - server/src/approvals
+  - server/src/runtime
+  - server/src/routines
+  - server/src/events
+  - server/src/proactive
+  - server/src/connectors.ts
+  - server/src/connectors-office
+  - server/src/channels
+  - server/src/teams
+  - server/src/social
+  - server/src/team-playbooks.ts
+  - server/src/commerce
+  - server/src/media
+  - server/src/scenarios
+  - server/src/http
+  - server/src/db
+  - packages/contracts/src
+  - packages/api-client/src
+  - apps/web/src
+x-depends-on:
+  - lares-wave15-closeout-and-herdr-bridge-v1

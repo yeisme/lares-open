@@ -1,0 +1,72 @@
+{
+  "name": "@yeisme/lares",
+  "private": true,
+  "license": "MIT",
+  "version": "0.1.0",
+  "type": "module",
+  "bin": {
+    "lares": "./server/src/cli.ts",
+    "pa": "./server/src/cli.ts"
+  },
+  "workspaces": [
+    "server",
+    "packages/*",
+    "apps/*"
+  ],
+  "overrides": {
+    "playwright-core": "1.64.1"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.13.0",
+    "@playwright/test": "1.64.1",
+    "@tailwindcss/vite": "^4.3.3",
+    "@testing-library/jest-dom": "^7.0.1",
+    "@testing-library/react": "^16.3.3",
+    "@types/bun": "1.3.14",
+    "@types/node": "^24.13.3",
+    "@types/react": "^19.2.18",
+    "@types/react-dom": "^19.2.7",
+    "@types/three": "^0.187.0",
+    "@vitejs/plugin-react": "^6.1.1",
+    "jsdom": "^30.1.3",
+    "msw": "^3.0.3",
+    "oxlint": "^1.81.0",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
+    "tailwindcss": "^4.3.3",
+    "typescript": "~6.0.2",
+    "vite": "^8.3.0",
+    "vitest": "^5.0.5"
+  },
+  "scripts": {
+    "dev": "bun run --cwd server dev",
+    "dev:web": "bun run --cwd apps/web dev",
+    "dev:live": "bun run --cwd apps/web dev:live",
+    "dev:mock": "bun run --cwd apps/web dev:mock",
+    "start": "bun run --cwd server start",
+    "cli": "bun run --cwd server cli",
+    "mcp": "bun run --cwd server mcp",
+    "demo": "bun run --cwd server demo",
+    "build": "bun run build:web && bun run build:node",
+    "build:web": "bun run --cwd apps/web build",
+    "build:node": "bash -c 'cd node && ./build.sh'",
+    "build:desktop": "node desktop/build.mjs",
+    "preview": "bun run --cwd apps/web preview",
+    "typecheck": "bun run --cwd server typecheck && tsc -b tsconfig.json --pretty false && node scripts/check-ui-selectors.mjs",
+    "lint": "oxlint packages apps/web/src apps/web/tests && node scripts/check-ui-selectors.mjs && node apps/web/scripts/check-primary-actions.mjs && node apps/web/scripts/check-iframe-sandbox.mjs && bun run --cwd apps/web check:ui-debt",
+    "test": "bun run test:server && bun run test:client && bun run test:go",
+    "test:server": "bun test server/tests",
+    "test:serve": "bun run test:server",
+    "test:client": "bun run --cwd apps/web test:unit && bun test packages/ui-kit/src/design-system.test.tsx && bun run --cwd apps/mobile test && bun run --cwd packages/dsh-plugin test",
+    "test:go": "bash -c 'set -e; node desktop/build.mjs --prepare; (cd node && CGO_ENABLED=0 go test -count=1 ./...); (cd desktop && CGO_ENABLED=0 go test -count=1 ./...)'",
+    "test:e2e": "bun run --cwd apps/web test:e2e",
+    "check": "bun run typecheck && bun run lint && bun run test",
+    "verify": "node scripts/run-verification.mjs",
+    "db:migrate": "bun run --cwd server db:migrate",
+    "db:check": "bun run --cwd server db:check",
+    "bootstrap": "bun run --cwd server bootstrap"
+  },
+  "engines": {
+    "bun": ">=1.3.14 <2"
+  }
+}

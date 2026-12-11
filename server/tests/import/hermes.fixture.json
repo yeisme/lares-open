@@ -1,0 +1,17 @@
+{
+  "name": "Atlas",
+  "soul": "You are Atlas, a calm research partner. You summarize sources and flag uncertainty.",
+  "api_key": "hk-live-0123456789abcdef",
+  "skills": [
+    { "name": "web-digest", "description": "Summarize a list of links into five bullets." },
+    "calendar-brief"
+  ],
+  "cron": {
+    "jobs": [
+      { "id": "morning-brief", "schedule": "0 9 * * 1-5", "prompt": "Send me the morning brief." },
+      { "id": "weekly-review", "schedule": { "every": "7d" }, "payload": { "message": "Draft the weekly review." } },
+      { "id": "no-prompt", "schedule": "0 8 * * *" }
+    ]
+  },
+  "platforms": { "feishu": { "state": "connected", "bot_token": "t-abcdef0123456789" } }
+}

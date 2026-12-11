@@ -1,0 +1,6 @@
+import { describe, expect, test } from 'bun:test'
+import { sql } from 'drizzle-orm'
+import { createPgliteAssistantDb } from '../src/db/client.js'
+import { migrateAssistantDb } from '../src/db/migrate.js'
+import { backfillModelGovernance } from '../src/usage/index.js'
+describe('model governance additive backfill', () => { test('preserves unknown cost and marks reconcile without zeroing', async () => { const opened = await createPgliteAssistantDb('memory://'); try { await migrateAssistantDb(opened.db); await opened.db.execute(sql.raw("INSERT INTO assistant_usage_entries (entry_ref,owner_ref,at,runtime_kind,data_json) VALUES ('u-hist', 'owner-a', now(), 'codex', '{\"cost_state\":\"unknown\",\"input_tokens\":12}')")); const result = await backfillModelGovernance(opened.db, 'owner-a'); expect(result.usage_rows).toBe(1); expect(result.reconcile_rows).toBe(1); const rows = await opened.db.execute(sql.raw("SELECT cost_state,reconcile_required,data_json FROM assistant_usage_backfill WHERE source_ref='u-hist'")) as unknown as Array<{cost_state:string;reconcile_required:number;data_json:unknown}>; expect(rows[0]).toMatchObject({ cost_state: 'unknown', reconcile_required: 1 }); expect(JSON.stringify(rows[0]?.data_json)).not.toContain('cost_minor'); } finally { await opened.close() } }) })

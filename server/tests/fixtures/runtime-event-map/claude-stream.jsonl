@@ -1,0 +1,7 @@
+{"type":"system","subtype":"init","session_id":"cs_1","cwd":"/work/repo","tools":["Bash","Edit"]}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Running tests."},{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"bun test"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"12 pass","is_error":false}]}}
+{"type":"assistant","message":{"content":[{"type":"tool_use","id":"toolu_2","name":"Edit","input":{"file_path":"/work/repo/src/a.ts","old_string":"a","new_string":"b"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"toolu_2","content":"permission denied","is_error":true}]}}
+{"type":"stream_event","event":{"type":"content_block_delta"}}
+{"type":"result","subtype":"success","is_error":false,"session_id":"cs_1","usage":{"input_tokens":900,"output_tokens":120,"cache_read_input_tokens":400,"cache_creation_input_tokens":30}}

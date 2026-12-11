@@ -1,0 +1,31 @@
+schema: spec-driven
+created: 2026-12-03
+goal: 冻结并编排 Lares Wave 17（P3 生产级通用 Agent 治理支柱）的多租户 Workspace RBAC 与 Standing-Grant 授权账本、Pre-Flight 预算预扣与多 Provider 配额/哈希链审计、类型化 DAG 委派 SLA 与 Triage 准入闸门、统一资产治理与 /memory approval 规格及实施任务。
+affected_areas:
+  - server/src/auth
+  - server/src/approvals
+  - server/src/usage
+  - server/src/routines
+  - server/src/gateway
+  - server/src/audit
+  - server/src/teams
+  - server/src/triage
+  - server/src/subagents
+  - server/src/fleet
+  - server/src/memory
+  - server/src/assets-hub
+  - server/src/skills
+  - server/src/prompts
+  - server/src/http
+  - server/src/db
+  - node/internal/quota
+  - packages/contracts
+  - packages/client-core
+  - packages/api-client
+  - packages/api-mocks
+  - apps/web/src
+skip_specs: false
+retire_capabilities: false
+x-depends_on:
+  - lares-wave15-closeout-and-herdr-bridge-v1
+  - lares-control-plane-convergence-v1

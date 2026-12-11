@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ ${YEISME_GIT_HOOKS:-1} == 0 || ${SKIP_PREPUSH:-0} == 1 ]]; then
+  echo 'WARNING: pre-push verification bypassed (YEISME_GIT_HOOKS=0 or SKIP_PREPUSH=1).' >&2
+  exit 0
+fi
+
+echo 'pre-push: typecheck, lint and docs index'
+bun run typecheck
+bun run lint
+node scripts/check-docs.mjs

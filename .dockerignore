@@ -1,0 +1,11 @@
+**/node_modules
+**/temp
+**/dist
+**/test-results
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+.git
+**/tests
+openspec
+docs

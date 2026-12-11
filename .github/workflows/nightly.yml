@@ -1,0 +1,110 @@
+name: Lares Nightly
+
+on:
+  schedule:
+    - cron: '0 3 * * *'
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  CI: 'true'
+
+jobs:
+  test-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: pa
+          POSTGRES_PASSWORD: pa_ci_test
+          POSTGRES_DB: pa_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U pa -d pa_test"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+      - run: bun install --frozen-lockfile 2>&1 | node scripts/redact-output.mjs
+      - env:
+          PA_TEST_DATABASE_URL: postgres://pa:pa_ci_test@127.0.0.1:5432/pa_test
+        run: bun run test:server 2>&1 | node scripts/redact-output.mjs
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+      - uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: bun-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('bun.lock') }}
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: |
+            node/go.mod
+            desktop/go.sum
+      - run: bun install --frozen-lockfile 2>&1 | node scripts/redact-output.mjs
+      - run: bunx --no-install playwright install --with-deps chromium 2>&1 | node scripts/redact-output.mjs
+      - run: bun run build:web 2>&1 | node scripts/redact-output.mjs
+      - run: bun run build:node 2>&1 | node scripts/redact-output.mjs
+      - working-directory: apps/web
+        run: |
+          PA_E2E_PORT=$(node ../../scripts/free-loopback-port.mjs)
+          printf 'Playwright loopback port: %s\n' "$PA_E2E_PORT"
+          PA_E2E_PORT="$PA_E2E_PORT" PA_E2E_ARTIFACTS_DIR="$RUNNER_TEMP/lares-e2e" \
+            bunx --no-install playwright test --workers=1 --reporter=line --output="$RUNNER_TEMP/playwright" 2>&1 | node ../../scripts/redact-output.mjs
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-nightly-artifacts
+          path: |
+            ${{ runner.temp }}/playwright
+            ${{ runner.temp }}/lares-e2e
+          retention-days: 7
+          if-no-files-found: ignore
+
+  worktree-doctor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: bash scripts/worktree-doctor.sh --strict

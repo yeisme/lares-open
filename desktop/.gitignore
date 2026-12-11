@@ -1,0 +1,6 @@
+# 构建产物：renderer/ 由 build.mjs 从 apps/web/dist 重新生成，整目录不进版本库；只追踪空的 .gitkeep，保证新克隆上 go:embed all:renderer 能编译（build.mjs 清目录时保留它）
+/desktop
+/build/
+/dist/
+/renderer/*
+!/renderer/.gitkeep

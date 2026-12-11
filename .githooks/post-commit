@@ -1,0 +1,3 @@
+#!/bin/sh
+[ "${YEISME_GIT_HOOKS:-1}" != 0 ] || exit 0
+bash scripts/worktree-doctor.sh

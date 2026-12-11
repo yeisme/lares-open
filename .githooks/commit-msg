@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+[ "${YEISME_GIT_HOOKS:-1}" != 0 ] || exit 0
+
+IFS= read -r subject < "$1" || [ -n "$subject" ]
+# T- is the repository's task ID prefix.
+if ! printf '%s\n' "$subject" | grep -Eq '^(feat|fix|docs|test|chore|refactor|style|perf|wip)\((T-)?[a-z0-9-]+\): [^[:space:]].*$'; then
+  echo 'commit-msg: expected type(scope): summary. Prefer a task ID, e.g. feat(T-lares-example): add a check.' >&2
+  exit 1
+fi

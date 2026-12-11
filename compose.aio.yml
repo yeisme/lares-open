@@ -1,0 +1,44 @@
+# Single-container All-in-One (AIO) Lares deployment with embedded PGlite + Web UI.
+# Usage:
+#   PA_SETUP_CODE=your-code docker compose -f compose.aio.yml up -d --build
+
+services:
+  lares:
+    build:
+      context: .
+      target: lares-aio
+      args:
+        http_proxy: ${HTTP_PROXY:-}
+        https_proxy: ${HTTPS_PROXY:-}
+        HTTP_PROXY: ${HTTP_PROXY:-}
+        HTTPS_PROXY: ${HTTPS_PROXY:-}
+    restart: unless-stopped
+    environment:
+      PA_PERSISTENCE: pglite
+      LARES_SERVE_STATIC: "true"
+      PA_DATA_DIR: /data/state
+      LARES_STATE_DIR: /data/state
+      PA_AUTH_MODE: ${PA_AUTH_MODE:-session}
+      PA_OWNER_REF: ${PA_OWNER_REF:-owner}
+      PA_SETUP_CODE: ${PA_SETUP_CODE:?set PA_SETUP_CODE in .env.prod or environment}
+      PA_SOCIAL_LIVE_LLM: ${PA_SOCIAL_LIVE_LLM:-}
+      PA_NATIVE_LIVE_LLM: ${PA_NATIVE_LIVE_LLM:-}
+      LARES_STEWARD_ENABLED: ${LARES_STEWARD_ENABLED:-true}
+      LARES_FLEET_ENABLED: ${LARES_FLEET_ENABLED:-true}
+      LARES_TELEGRAM_POLLING: ${LARES_TELEGRAM_POLLING:-true}
+      LARES_PREVIEW_DOMAIN: ${LARES_PREVIEW_DOMAIN:-}
+    ports:
+      - "${LARES_PORT:-8787}:8787"
+    volumes:
+      - pa-blobs:/data/blobs
+      - pa-state:/data/state
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS --max-time 4 http://127.0.0.1:8787/readyz || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+volumes:
+  pa-blobs:
+  pa-state:

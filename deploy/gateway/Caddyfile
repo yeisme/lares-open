@@ -1,0 +1,89 @@
+# Lares Static Web Gateway (Caddy v2)
+#
+# Serves the pre-built SPA from /srv (apps/web/dist) and reverse-proxies API,
+# SSE, WebSocket, and health/metrics routes to the headless lares-api upstream.
+#
+# Environment variables:
+#   LARES_API_UPSTREAM  Upstream host:port for lares-api (default: api:8787)
+#
+# Preview Origin Isolation (Security Invariant):
+#   Fleet web-preview forwarding (*.{$LARES_PREVIEW_DOMAIN}) MUST be served on a
+#   separate registrable origin/subdomain from the main Lares Hub UI so that the
+#   Hub's `pa_session` cookie and `localStorage` are never exposed to previewed
+#   workloads. Do not share cookies across the Hub and Preview domains.
+{
+	admin off
+	auto_https off
+}
+
+:8080 {
+	root * /srv
+
+	# Security headers for the Hub origin
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(self), geolocation=()"
+		-Server
+	}
+
+	# Local gateway liveness endpoint (independent of API upstream)
+	handle /gateway-healthz {
+		header Cache-Control "no-store"
+		respond "ok" 200
+	}
+
+	# SSE endpoints: force zero-buffering flush_interval -1
+	@sse {
+		path /v1/events /v1/events/* /v1/workbench/stream /api/v1/workbench/stream /v1/proactive/events /v1/fleet/events /v1/ecosystem/jobs/events
+		header Accept *text/event-stream*
+	}
+	handle @sse {
+		reverse_proxy {$LARES_API_UPSTREAM:api:8787} {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_down X-Accel-Buffering "no"
+		}
+	}
+
+	# Also disable buffering for any request explicitly negotiating text/event-stream
+	@sse_header {
+		path /v1/* /api/v1/*
+		header Accept *text/event-stream*
+	}
+	handle @sse_header {
+		reverse_proxy {$LARES_API_UPSTREAM:api:8787} {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+			header_down X-Accel-Buffering "no"
+		}
+	}
+
+	# API, WebSocket, health, readiness, and metrics reverse proxy
+	@api {
+		path /v1/* /api/v1/* /ws/* /healthz /readyz /metrics
+	}
+	handle @api {
+		reverse_proxy {$LARES_API_UPSTREAM:api:8787} {
+			flush_interval -1
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	# Static SPA assets
+	handle {
+		encode zstd gzip
+
+		# Content-hashed immutable assets
+		@immutable path /assets/*
+		header @immutable Cache-Control "public, max-age=31536000, immutable"
+
+		# Entrypoint and service worker must always revalidate
+		@nocache path / /index.html /sw.js /manifest.webmanifest
+		header @nocache Cache-Control "no-cache"
+
+		try_files {path} /index.html
+		file_server
+	}
+}

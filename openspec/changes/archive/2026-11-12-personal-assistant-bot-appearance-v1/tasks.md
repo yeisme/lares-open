@@ -1,0 +1,4 @@
+- [x] 1.1 `validateAppearance`：枚举、边界、动作 / 轨道 / 关键帧 / 绑定、16KB 上限
+- [x] 1.2 `updateBot` 支持 `appearance` / `avatar_hue`，If-Match、修订号、`bot.updated`
+- [x] 1.3 能力 `features.bot_appearance`；种子外观
+- [x] 1.4 测试：种子与能力、规范化与无变化、清空、越界 / 未知枚举 / 超大、409、跨用户 404、外部 Bot 拒绝（`bun test` 94 pass）

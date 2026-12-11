@@ -1,0 +1,14 @@
+{
+  "name": "@pa/contracts",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./pinyin": "./src/pinyin.ts",
+    "./proactive": "./src/proactive/index.ts"
+  },
+  "dependencies": {
+    "zod": "^4.6.7"
+  }
+}

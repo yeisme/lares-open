@@ -1,0 +1,4 @@
+- insert:
+    - id: personal-assistant
+      name: '@yeisme/dsh-personal-assistant'
+      config: {}

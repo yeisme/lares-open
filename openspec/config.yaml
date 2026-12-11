@@ -1,0 +1,17 @@
+schema: spec-driven
+context: |
+  Lares 统一单仓 owner（合并控制面 server/、lares-node Go 节点 node/、
+  Web/Mobile apps/、共享包 packages/ 与 MyGo 桌面宿主 desktop/）。
+  控制面拥有 Bot、Goal、ProductRun、Approval、ExecutionReceipt、
+  CommitmentLoop、Fleet Hub、端口转发代理与 MCP/CLI。
+  前端与桌面端只消费控制面公开合同，不持有 canonical state、凭据或 Provider 适配器。
+  具体实现、测试和 evidence 必须留在本项目。
+rules:
+  proposal:
+    - 使用中文记录目标、边界、owner、兼容性和 rollback。
+  specs:
+    - 使用 Requirement 和 Scenario 描述可验证行为。
+  design:
+    - 记录状态机、接口、失败恢复和数据边界，并包含 Mermaid 图表。
+  tasks:
+    - 任务必须是本项目实现、测试、文档或 evidence runner。

@@ -1,0 +1,16 @@
+{"method":"thread/started","params":{"thread":{"id":"th_1"}}}
+{"method":"turn/started","params":{"threadId":"th_1","turn":{"id":"tu_1","status":"inProgress","items":[]}}}
+{"method":"item/started","params":{"threadId":"th_1","turnId":"tu_1","item":{"type":"agentMessage","id":"m_1","text":""}}}
+{"method":"item/started","params":{"threadId":"th_1","turnId":"tu_1","item":{"type":"commandExecution","id":"ce_1","command":"bun test","cwd":"/work/repo","status":"inProgress","commandActions":[]}}}
+{"id":7,"method":"item/commandExecution/requestApproval","params":{"threadId":"th_1","turnId":"tu_1","itemId":"ce_1","command":"bun test","cwd":"/work/repo","reason":"run tests"}}
+{"method":"item/completed","params":{"threadId":"th_1","turnId":"tu_1","item":{"type":"commandExecution","id":"ce_1","command":"bun test","cwd":"/work/repo","status":"completed","exitCode":0,"durationMs":1200,"aggregatedOutput":"12 pass"}}}
+{"method":"item/started","params":{"threadId":"th_1","turnId":"tu_1","item":{"type":"commandExecution","id":"ce_2","command":"git push","cwd":"/work/repo","status":"inProgress"}}}
+{"method":"item/completed","params":{"threadId":"th_1","turnId":"tu_1","item":{"type":"commandExecution","id":"ce_2","command":"git push","cwd":"/work/repo","status":"declined"}}}
+{"method":"item/started","params":{"threadId":"th_1","turnId":"tu_1","item":{"type":"fileChange","id":"fc_1","changes":[],"status":"inProgress"}}}
+{"method":"item/completed","params":{"threadId":"th_1","turnId":"tu_1","item":{"type":"fileChange","id":"fc_1","changes":[{"path":"src/a.ts","kind":{"type":"update"},"diff":"-a\n+b"}],"status":"completed"}}}
+{"method":"turn/diff/updated","params":{"threadId":"th_1","turnId":"tu_1","diff":"--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-a\n+b\n"}}
+{"method":"thread/tokenUsage/updated","params":{"threadId":"th_1","turnId":"tu_1","tokenUsage":{"last":{"inputTokens":1200,"cachedInputTokens":800,"outputTokens":300,"reasoningOutputTokens":50,"totalTokens":1500},"total":{"inputTokens":1200,"cachedInputTokens":800,"outputTokens":300,"reasoningOutputTokens":50,"totalTokens":1500}}}}
+{"method":"serverRequest/resolved","params":{"threadId":"th_1","requestId":7}}
+{"method":"future/unknown","params":{"x":1}}
+{"method":"item/started","params":{"item":{"type":"commandExecution"}}}
+{"method":"turn/completed","params":{"threadId":"th_1","turn":{"id":"tu_1","status":"completed","items":[]}}}

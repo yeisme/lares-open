@@ -1,0 +1,10 @@
+[
+  { "kind": "plan", "status": "done", "text": "plan the change", "step_ref": "st_1" },
+  { "kind": "read", "status": "running", "tool": "read_file", "step_ref": "st_2" },
+  { "kind": "read", "status": "done", "tool": "read_file", "step_ref": "st_2" },
+  { "kind": "approval_wait", "status": "running", "tool": "tool_write", "step_ref": "st_3" },
+  { "kind": "approval_wait", "status": "done", "tool": "tool_write", "step_ref": "st_3" },
+  { "kind": "write", "status": "done", "tool": "tool_write", "step_ref": "st_4" },
+  { "kind": "mystery", "status": "done", "step_ref": "st_5" },
+  { "kind": "output", "status": "done", "step_ref": "st_6" }
+]

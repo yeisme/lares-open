@@ -1,0 +1,22 @@
+{
+  "name": "@pa/api-client",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./http": "./src/http.ts",
+    "./stream": "./src/stream.ts",
+    "./domains/health": "./src/domains/health.ts",
+    "./domains/plans": "./src/domains/plans.ts",
+    "./domains/aigora": "./src/domains/aigora.ts",
+    "./domains/mobile": "./src/domains/mobile.ts",
+    "./domains/agents": "./src/domains/agents.ts",
+    "./domains/workbench": "./src/domains/workbench.ts",
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@pa/contracts": "workspace:*"
+  }
+}
