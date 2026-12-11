@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { AGENT_RUNTIME_IDS } from '@pa/contracts'
 import { PanelRight, ShieldCheck } from 'lucide-react'
-import { useAppState, type NavId, type ToolId } from '../app/app-store'
+import { useAppState, type ExtId, type NavId, type ToolId } from '../app/app-store'
 import { isExplicitMockMode } from '../app/api-transport'
 import { getControlPlaneStream } from '../app/control-plane-stream'
 import { runLiveBootstrap } from '../app/live-bootstrap'
@@ -31,6 +31,10 @@ const LazyAgentsWorkspace = lazy(() => import('../features/nav-pages').then((m) 
 const LazyConnectorsWorkspace = lazy(() => import('../features/nav-pages').then((m) => ({ default: m.ConnectorsWorkspace })))
 const LazyAssetsWorkspace = lazy(() => import('../features/nav-pages').then((m) => ({ default: m.AssetsWorkspace })))
 const LazySystemWorkspace = lazy(() => import('../features/nav-pages').then((m) => ({ default: m.SystemWorkspace })))
+const LazyPlaybooksWorkspace = lazy(() => import('../features/playbooks').then((m) => ({ default: m.PlaybooksWorkspace })))
+const LazyTelemetryWorkspace = lazy(() => import('../features/telemetry').then((m) => ({ default: m.TelemetryWorkspace })))
+const LazyComponentGalleryWorkspace = lazy(() => import('../features/storybook').then((m) => ({ default: m.ComponentGalleryWorkspace })))
+const LazyStudioEnhanceBar = lazy(() => import('../features/ux-polish').then((m) => ({ default: m.StudioEnhanceBar })))
 
 function WorkspaceLoading({ label }: { label: string }) {
   return (
@@ -60,6 +64,21 @@ const TOOL_META: Record<ToolId, { title: string; subtitle: string }> = {
   media: { title: '媒体审阅台', subtitle: '图像、音频、视频与文档审阅及标注' },
 }
 
+const EXT_META: Record<ExtId, { title: string; subtitle: string }> = {
+  playbooks: {
+    title: 'Playbooks 与自动化工作室',
+    subtitle: 'Goal 证据门禁、Plan SVG DAG、Cron 调度、审批策略与 Prompt 模板',
+  },
+  telemetry: {
+    title: 'Fleet 拓扑、隧道与审计分析',
+    subtitle: 'lares-node 零监听端口拓扑、127.0.0.1 端口转发、7-Agent 用量与会话回放',
+  },
+  components: {
+    title: '开源 Graphite 组件库画廊',
+    subtitle: '零重型依赖的 React 19 + Tailwind v4 原语组件（实时交互与可复制 TSX）',
+  },
+}
+
 export interface StudioStageProps {
   tier: ViewportTier
 }
@@ -84,7 +103,9 @@ export function StudioStage({ tier }: StudioStageProps) {
         }
       : surface.kind === 'tool'
         ? TOOL_META[surface.tool]
-        : NAV_META[surface.nav]
+        : surface.kind === 'ext'
+          ? EXT_META[surface.ext]
+          : NAV_META[surface.nav]
 
   const handleReconnect = () => {
     getControlPlaneStream().reconcileAndRestart(true)
@@ -152,6 +173,12 @@ export function StudioStage({ tier }: StudioStageProps) {
       ) : surface.kind === 'fleet' ? (
         <Suspense fallback={<WorkspaceLoading label="Herdr 节点" />}>
           {tier === 'mobile' ? <LazyMachinesWorkspace /> : <LazyHerdrWorkspace />}
+        </Suspense>
+      ) : surface.kind === 'ext' ? (
+        <Suspense fallback={<WorkspaceLoading label={EXT_META[surface.ext].title} />}>
+          {surface.ext === 'playbooks' ? <LazyPlaybooksWorkspace /> : null}
+          {surface.ext === 'telemetry' ? <LazyTelemetryWorkspace /> : null}
+          {surface.ext === 'components' ? <LazyComponentGalleryWorkspace /> : null}
         </Suspense>
       ) : surface.kind === 'nav' && (isExplicitMockMode() || bootstrap) ? (
         <Suspense fallback={<WorkspaceLoading label={NAV_META[surface.nav].title} />}>
@@ -259,6 +286,7 @@ export function StudioStage({ tier }: StudioStageProps) {
       ) : null}
       <Suspense fallback={null}>
         <LazyBtwSheet />
+        {tier === 'desktop' ? <LazyStudioEnhanceBar position="floating" /> : null}
       </Suspense>
     </div>
   )

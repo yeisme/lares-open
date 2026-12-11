@@ -1,13 +1,15 @@
 import { useEffect } from 'react'
-import { appStore, NAV_IDS, TOOL_IDS, type NavId, type ToolId } from './app-store'
+import { appStore, EXT_IDS, NAV_IDS, TOOL_IDS, type ExtId, type NavId, type ToolId } from './app-store'
 
 export type ParsedRoute =
   | { kind: 'nav'; nav: NavId }
   | { kind: 'tool'; tool: ToolId }
+  | { kind: 'ext'; ext: ExtId }
   | { kind: 'fleet' }
 
 const NAV_SET = new Set<string>(NAV_IDS)
 const TOOL_SET = new Set<string>(TOOL_IDS)
+const EXT_SET = new Set<string>(EXT_IDS)
 
 export function parseRoutePath(rawPath: string): ParsedRoute {
   const clean = rawPath.replace(/^#/, '').split('?')[0] ?? '/'
@@ -30,6 +32,10 @@ export function parseRoutePath(rawPath: string): ParsedRoute {
     return { kind: 'tool', tool: 'herdr' }
   }
 
+  if (EXT_SET.has(head)) {
+    return { kind: 'ext', ext: head as ExtId }
+  }
+
   if (NAV_SET.has(head)) {
     return { kind: 'nav', nav: head as NavId }
   }
@@ -40,6 +46,7 @@ export function parseRoutePath(rawPath: string): ParsedRoute {
 export function routeToPath(route: ParsedRoute): string {
   if (route.kind === 'fleet') return '/fleet'
   if (route.kind === 'tool') return `/studio/${route.tool}`
+  if (route.kind === 'ext') return `/${route.ext}`
   return `/${route.nav}`
 }
 
@@ -64,6 +71,8 @@ export function syncRouteToStore(route: ParsedRoute): void {
     appStore.selectFleet()
   } else if (route.kind === 'tool') {
     appStore.selectTool(route.tool)
+  } else if (route.kind === 'ext') {
+    appStore.selectExt(route.ext)
   } else {
     appStore.selectNav(route.nav)
   }

@@ -39,7 +39,9 @@ export function MobileDock() {
       ? '多机节点（只读）'
       : surface.kind === 'tool'
         ? WORKSPACE_TOOL_SPECS.find((t) => t.id === surface.tool)?.label ?? surface.tool
-        : surface.nav.toUpperCase()
+        : surface.kind === 'ext'
+          ? surface.ext.toUpperCase()
+          : surface.nav.toUpperCase()
 
   const dotClass =
     connectionState === 'synced'

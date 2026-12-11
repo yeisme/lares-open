@@ -21,9 +21,13 @@ export const TOOL_IDS = [
 ] as const
 export type ToolId = (typeof TOOL_IDS)[number]
 
+export const EXT_IDS = ['playbooks', 'telemetry', 'components'] as const
+export type ExtId = (typeof EXT_IDS)[number]
+
 export type ActiveSurface =
   | { kind: 'nav'; nav: NavId }
   | { kind: 'tool'; tool: ToolId }
+  | { kind: 'ext'; ext: ExtId }
   | { kind: 'fleet' }
 
 export interface ContextDrawerState {
@@ -226,6 +230,14 @@ class AppStore {
       activeTool: tool,
       shellMode: 'herdr',
       surface: { kind: 'tool', tool },
+      directoryPopoverNav: null,
+    }))
+  }
+
+  selectExt(ext: ExtId): void {
+    this.setState((prev) => ({
+      ...prev,
+      surface: { kind: 'ext', ext },
       directoryPopoverNav: null,
     }))
   }

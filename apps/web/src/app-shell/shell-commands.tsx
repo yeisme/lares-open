@@ -1,5 +1,7 @@
 import { useMemo } from 'react'
 import {
+  Activity,
+  Component,
   Eye,
   EyeOff,
   Keyboard,
@@ -10,6 +12,7 @@ import {
   Rows4,
   Sparkles,
   Sun,
+  Workflow,
 } from 'lucide-react'
 import {
   appStore,
@@ -150,7 +153,40 @@ export function buildShellCommands(ctx: ShellCommandContext): CommandItem[] {
     },
   ]
 
-  return [...navigation, ...tools, ...preferences, ...quickActions]
+  const extensions: CommandItem[] = [
+    {
+      id: 'ext-playbooks',
+      label: '打开 Playbooks / Goal / Cron 自动化工作室',
+      keywords: 'playbooks goal plan dag cron evidence policy memory prompts 自动化 剧本 目标',
+      group: '工作室扩展',
+      icon: <Workflow className="h-3.5 w-3.5" aria-hidden="true" />,
+      checked: surface.kind === 'ext' && surface.ext === 'playbooks',
+      checkedLabel: '当前',
+      onSelect: () => navigateTo({ kind: 'ext', ext: 'playbooks' }),
+    },
+    {
+      id: 'ext-telemetry',
+      label: '打开 Fleet 拓扑 / 端口隧道 / 审计与用量分析',
+      keywords: 'telemetry topology tunnel port forward token analytics audit replay 遥测 拓扑 隧道 审计',
+      group: '工作室扩展',
+      icon: <Activity className="h-3.5 w-3.5" aria-hidden="true" />,
+      checked: surface.kind === 'ext' && surface.ext === 'telemetry',
+      checkedLabel: '当前',
+      onSelect: () => navigateTo({ kind: 'ext', ext: 'telemetry' }),
+    },
+    {
+      id: 'ext-components',
+      label: '打开开源 Graphite 组件库画廊 (OSS Kit v2)',
+      keywords: 'components storybook gallery kit primitives ui 组件库 画廊 原语',
+      group: '工作室扩展',
+      icon: <Component className="h-3.5 w-3.5" aria-hidden="true" />,
+      checked: surface.kind === 'ext' && surface.ext === 'components',
+      checkedLabel: '当前',
+      onSelect: () => navigateTo({ kind: 'ext', ext: 'components' }),
+    },
+  ]
+
+  return [...navigation, ...tools, ...extensions, ...preferences, ...quickActions]
 }
 
 /** Palette items derived from the live app store. `TOOL_IDS.length` must match the tool specs. */
