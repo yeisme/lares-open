@@ -1,0 +1,294 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Lares Graphite Engineering Studio — Semantic Design Tokens
+ * Exact mirror of packages/tokens/src/colors.ts (:root = light, .dark = Dark Graphite default).
+ * Zero page-level naked CSS selectors.
+ */
+
+:root {
+  color-scheme: light;
+
+  --bg-background: #fcfcfd;
+  --bg-foreground: #111318;
+  --bg-muted: #eceef2;
+  --bg-muted-foreground: #5c6270;
+  --bg-card: #ffffff;
+  --bg-card-foreground: #111318;
+  --bg-border: #e5e7ec;
+  --bg-primary: #111318;
+  --bg-primary-foreground: #ffffff;
+  --bg-success: #136f3a;
+  --bg-warning: #7a4d00;
+  --bg-destructive: #b42318;
+  --bg-chart-good: #15803d;
+  --bg-chart-bad: #b42318;
+  --bg-info: #0050aa;
+  --bg-surface-sunken: #f4f5f7;
+  --bg-grid-line: #e5e7ec;
+  --bg-agent-waiting: #57534e;
+  --bg-bubble: #f4f5f7;
+  --bg-bubble-foreground: #111318;
+  --bg-attention: #e5484d;
+  --bg-attention-text: #c4282e;
+  --bot-sat: 64%;
+  --bot-light: 48%;
+  --bot-soft-light: 95%;
+  --bg-team-1: #0c4a6e;
+  --bg-team-2: #1d4ed8;
+  --bg-team-3: #be123c;
+  --bg-team-4: #4d7c0f;
+  --bg-team-5: #57534e;
+  --bg-tag-1: #0369a1;
+  --bg-tag-2: #0e7490;
+  --bg-tag-3: #be185d;
+  --bg-tag-4: #4d7c0f;
+  --bg-tag-5: #b45309;
+  --bg-tag-6: #0f766e;
+  --bg-backdrop: #eceef2;
+  --bg-backdrop-dot: rgb(17 19 24 / 5%);
+  --bg-float-ring: rgb(17 19 24 / 6%);
+  --bg-glass: #ffffff;
+  --bg-key-face: #ffffff;
+  --bg-key-face-2: #f4f5f7;
+  --bg-key-edge: #e5e7ec;
+  --bg-key-ink: #5c6270;
+  --bg-selected: rgb(10 132 255 / 9%);
+  --hud-shadow-float: 0 0 0 1px rgb(17 19 24 / 5%), 0 6px 18px -10px rgb(17 19 24 / 10%);
+  --hud-shadow-lift: 0 0 0 1px rgb(17 19 24 / 8%), 0 20px 44px -16px rgb(17 19 24 / 20%);
+  --hud-shadow-key: 0 0 0 1px #e5e7ec, 0 1px 0 #e5e7ec;
+  --hud-card-inset: none;
+  --hud-image-outline: oklch(0 0 0 / 0.08);
+  --bg-note: #fbf3c9;
+  --bg-note-ink: #4a4636;
+  --bg-board: #fcfcfd;
+  --bg-board-line: #e5e7ec;
+  --bg-scroll-thumb: rgb(17 19 24 / 0.14);
+  --bg-scroll-thumb-hover: rgb(17 19 24 / 0.30);
+  --bg-brand: #0a84ff;
+  --bg-brand-foreground: #ffffff;
+  --bg-brand-soft: rgb(10 132 255 / 10%);
+  --bg-syntax-keyword: #9b2393;
+  --bg-syntax-string: #c41a16;
+  --bg-syntax-number: #1c00cf;
+  --bg-syntax-comment: #5d6c79;
+  --bg-syntax-type: #0b4f79;
+  --bg-ring: rgb(10 132 255 / 45%);
+  --bg-sidebar: #f4f5f7;
+  --bg-surface-raised: #ffffff;
+  --bg-control: rgb(17 19 24 / 4.5%);
+  --bg-control-hover: rgb(17 19 24 / 7.5%);
+  --bg-control-active: rgb(17 19 24 / 11%);
+  --bg-hairline: #e5e7ec;
+  --bg-glass-border: #e5e7ec;
+  --bg-overlay: rgb(17 19 24 / 32%);
+  --bg-accent: #0a84ff;
+  --bg-liquid: #3a87a8;
+  --bg-liquid-deep: #1f5e7a;
+  --bg-agent-1: #60768c;
+  --bg-agent-2: #2675be;
+  --bg-agent-3: #2d7c8b;
+  --bg-agent-4: #566fc3;
+  --bg-agent-5: #457e61;
+  --bg-agent-6: #6d793e;
+  --bg-agent-7: #9a6939;
+  --bg-agent-8: #9a617f;
+  --hud-shadow-composer: 0 0 0 1px #e5e7ec, 0 6px 18px -10px rgb(17 19 24 / 9%);
+  --hud-shadow-control: 0 0 0 1px rgb(17 19 24 / 7%);
+
+  --ease-spring: cubic-bezier(0.2, 0, 0, 1);
+  --ease-snappy: cubic-bezier(0.2, 0, 0, 1);
+  --density-control-h: 2rem;
+  --density-row-h: 2.25rem;
+  --density-gap-page: 1.25rem;
+  --density-row-py: 0.375rem;
+  --density-card-pad: 1rem;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --bg-background: #0f1217;
+  --bg-foreground: #eef1f6;
+  --bg-muted: #212834;
+  --bg-muted-foreground: #9da7b8;
+  --bg-card: #191f28;
+  --bg-card-foreground: #eef1f6;
+  --bg-border: #252d3a;
+  --bg-primary: #eef1f6;
+  --bg-primary-foreground: #0f1217;
+  --bg-success: #4ade80;
+  --bg-warning: #f0c451;
+  --bg-destructive: #fb8a8a;
+  --bg-chart-good: #4ade80;
+  --bg-chart-bad: #f87171;
+  --bg-info: #64b5ff;
+  --bg-surface-sunken: #0f1217;
+  --bg-grid-line: #252d3a;
+  --bg-agent-waiting: #d6d3d1;
+  --bg-bubble: #191f28;
+  --bg-bubble-foreground: #eef1f6;
+  --bg-attention: #ff6369;
+  --bg-attention-text: #ff7a7f;
+  --bot-sat: 62%;
+  --bot-light: 58%;
+  --bot-soft-light: 16%;
+  --bg-team-1: #7dd3fc;
+  --bg-team-2: #60a5fa;
+  --bg-team-3: #fb7185;
+  --bg-team-4: #a3e635;
+  --bg-team-5: #d6d3d1;
+  --bg-tag-1: #7dd3fc;
+  --bg-tag-2: #22d3ee;
+  --bg-tag-3: #f9a8d4;
+  --bg-tag-4: #bef264;
+  --bg-tag-5: #fcd34d;
+  --bg-tag-6: #5eead4;
+  --bg-backdrop: #0f1217;
+  --bg-backdrop-dot: rgb(255 255 255 / 3%);
+  --bg-float-ring: rgb(255 255 255 / 7%);
+  --bg-glass: #191f28;
+  --bg-key-face: #191f28;
+  --bg-key-face-2: #141820;
+  --bg-key-edge: #0f1217;
+  --bg-key-ink: #9da7b8;
+  --bg-selected: rgb(10 132 255 / 14%);
+  --hud-shadow-float: 0 0 0 1px rgb(255 255 255 / 6%), 0 8px 24px -12px rgb(0 0 0 / 50%);
+  --hud-shadow-lift: 0 0 0 1px rgb(255 255 255 / 8%), 0 24px 48px -16px rgb(0 0 0 / 65%);
+  --hud-shadow-key: 0 0 0 1px #252d3a, 0 1px 0 #0f1217;
+  --hud-card-inset: inset 0 1px 0 rgb(255 255 255 / 5%);
+  --hud-image-outline: oklch(1 0 0 / 0.1);
+  --bg-note: #353122;
+  --bg-note-ink: #ece6c8;
+  --bg-board: #141820;
+  --bg-board-line: #252d3a;
+  --bg-scroll-thumb: rgb(238 241 246 / 0.15);
+  --bg-scroll-thumb-hover: rgb(238 241 246 / 0.34);
+  --bg-brand: #0a84ff;
+  --bg-brand-foreground: #ffffff;
+  --bg-brand-soft: rgb(10 132 255 / 18%);
+  --bg-syntax-keyword: #fc5fa3;
+  --bg-syntax-string: #fc6a5d;
+  --bg-syntax-number: #d0bf69;
+  --bg-syntax-comment: #8a97a3;
+  --bg-syntax-type: #5dd8ff;
+  --bg-ring: rgb(10 132 255 / 55%);
+  --bg-sidebar: #141820;
+  --bg-surface-raised: #212834;
+  --bg-control: rgb(255 255 255 / 5.5%);
+  --bg-control-hover: rgb(255 255 255 / 9%);
+  --bg-control-active: rgb(255 255 255 / 12.5%);
+  --bg-hairline: #252d3a;
+  --bg-glass-border: #252d3a;
+  --bg-overlay: rgb(6 9 14 / 70%);
+  --bg-accent: #0a84ff;
+  --bg-liquid: #4c9cbf;
+  --bg-liquid-deep: #1f5e7a;
+  --bg-agent-1: #8fa0b2;
+  --bg-agent-2: #3f8fd8;
+  --bg-agent-3: #58b7c9;
+  --bg-agent-4: #7c8fd0;
+  --bg-agent-5: #5fa782;
+  --bg-agent-6: #9fae62;
+  --bg-agent-7: #c08a55;
+  --bg-agent-8: #a8748f;
+  --hud-shadow-composer: 0 0 0 1px #252d3a, 0 8px 22px -12px rgb(0 0 0 / 48%);
+  --hud-shadow-control: 0 0 0 1px rgb(255 255 255 / 7%);
+}
+
+[data-density="comfortable"] {
+  --density-control-h: 2.25rem;
+  --density-row-h: 2.75rem;
+  --density-gap-page: 1.75rem;
+  --density-row-py: 0.625rem;
+  --density-card-pad: 1.25rem;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+
+  --color-background: var(--bg-background);
+  --color-foreground: var(--bg-foreground);
+  --color-sidebar: var(--bg-sidebar);
+  --color-card: var(--bg-card);
+  --color-card-foreground: var(--bg-card-foreground);
+  --color-surface-raised: var(--bg-surface-raised);
+  --color-surface-sunken: var(--bg-surface-sunken);
+  --color-muted: var(--bg-muted);
+  --color-muted-foreground: var(--bg-muted-foreground);
+  --color-border: var(--bg-border);
+  --color-hairline: var(--bg-hairline);
+  --color-glass: var(--bg-glass);
+  --color-glass-border: var(--bg-glass-border);
+  --color-overlay: var(--bg-overlay);
+  --color-primary: var(--bg-primary);
+  --color-primary-foreground: var(--bg-primary-foreground);
+  --color-brand: var(--bg-brand);
+  --color-brand-foreground: var(--bg-brand-foreground);
+  --color-brand-soft: var(--bg-brand-soft);
+  --color-accent: var(--bg-accent);
+  --color-ring: var(--bg-ring);
+  --color-selected: var(--bg-selected);
+  --color-control: var(--bg-control);
+  --color-control-hover: var(--bg-control-hover);
+  --color-control-active: var(--bg-control-active);
+  --color-success: var(--bg-success);
+  --color-warning: var(--bg-warning);
+  --color-destructive: var(--bg-destructive);
+  --color-info: var(--bg-info);
+  --color-attention: var(--bg-attention);
+  --color-attention-text: var(--bg-attention-text);
+  --color-key-face: var(--bg-key-face);
+  --color-key-face-2: var(--bg-key-face-2);
+  --color-key-edge: var(--bg-key-edge);
+  --color-key-ink: var(--bg-key-ink);
+
+  --shadow-hud-control: var(--hud-shadow-control);
+  --shadow-hud-float: var(--hud-shadow-float);
+  --shadow-hud-lift: var(--hud-shadow-lift);
+  --shadow-hud-key: var(--hud-shadow-key);
+  --shadow-hud-composer: var(--hud-shadow-composer);
+
+  --radius-sm: 0.25rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.5rem;
+  --radius-float: 0.5rem;
+
+  --text-meta: 0.8125rem;
+  --text-meta--line-height: 1.25rem;
+  --text-display: 1.75rem;
+  --text-display--line-height: 2.25rem;
+  --text-display--letter-spacing: -0.02em;
+  --text-title: 2rem;
+  --text-title--line-height: 2.25rem;
+  --text-title--letter-spacing: -0.03em;
+  --text-hero: 3rem;
+  --text-hero--line-height: 3.25rem;
+  --text-hero--letter-spacing: -0.045em;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    background-color: var(--bg-background);
+    color: var(--bg-foreground);
+    font-family: var(--font-sans);
+    overflow-x: hidden;
+  }
+
+  h1,
+  h2,
+  h3 {
+    letter-spacing: -0.015em;
+  }
+
+  * {
+    border-color: var(--bg-hairline);
+  }
+}
