@@ -1,14 +1,16 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   GitHunkPatchSchema,
   SymbolOutlineNodeSchema,
+  TestRunCaseSchema,
   type DiagnosticItem,
   type GitHunkPatch,
   type SymbolOutlineNode,
+  type TestRunCase,
 } from '@pa/contracts'
-import { FileCode2, FolderTree, ListTree, Search, X } from 'lucide-react'
+import { Bot, FileCode2, FolderTree, ListTree, Search, X } from 'lucide-react'
 import { z } from 'zod'
-import { apiRequest, type ApiErrorView } from '../../app/api-transport'
+import { apiRequest, isExplicitMockMode, type ApiErrorView } from '../../app/api-transport'
 import { InlineError, Keycap } from '../../primitives'
 import { FileTree, type IdeTreeEntry } from './FileTree'
 import { QuickOpen } from './QuickOpen'
@@ -18,6 +20,12 @@ import {
   type MtimeConflictInfo,
 } from './ReadOnlyCodeView'
 import { WorkspaceSearch } from './WorkspaceSearch'
+import { EditorTabs, type EditorTab } from './EditorTabs'
+import {
+  ProblemsTestsPanel,
+  type HandToAgentPayload,
+} from './ProblemsTestsPanel'
+import { IDE_MOCK_DIAGNOSTICS, IDE_MOCK_TESTS, createIdeMockFetch } from './ide-mock-data'
 
 const IdeTreeEntrySchema: z.ZodType<IdeTreeEntry> = z.lazy(() =>
   z.object({
@@ -58,12 +66,21 @@ const IdeFileSaveResponseSchema = z.object({
   mtime_ms: z.number().int().nonnegative(),
 })
 
+/** Optional diagnostics / test-run endpoints (Fail-Closed: a 404 simply leaves the panel empty). */
+const DiagnosticsResponseSchema = z.object({ diagnostics: z.array(z.object({ id: z.string(), path: z.string(), line: z.number().int().positive(), severity: z.enum(['error', 'warning', 'info']), source: z.string().default('typecheck'), message: z.string() })) })
+const TestsResponseSchema = z.object({ cases: z.array(TestRunCaseSchema), running: z.boolean().default(false) })
+
 export interface IdeWorkbenchProps {
   cwd?: string
   initialPath?: string
   fetchImpl?: typeof fetch
   diagnostics?: DiagnosticItem[]
+  tests?: TestRunCase[]
   onOpenExternal?: (editor: 'vscode' | 'cursor', uri: string) => void
+  /** Receives a fix brief when the user clicks "交给 Agent 修复" on a problem / failing test. */
+  onHandToAgent?: (payload: HandToAgentPayload) => void
+  /** Override mock-mode detection (tests). Defaults to the `?mode=mock` URL query. */
+  mockMode?: boolean
 }
 
 function firstFilePath(entries: IdeTreeEntry[]): string | null {
@@ -88,28 +105,43 @@ const SYMBOL_KIND_BADGE: Record<SymbolOutlineNode['kind'], string> = {
   heading: '#',
 }
 
+/** State kept per open tab so dirty drafts survive tab switches. */
+interface TabState {
+  doc: IdeFileDocument
+  draft: string
+  outline: SymbolOutlineNode[]
+  hunks: GitHunkPatch[]
+}
+
 export function IdeWorkbench({
   cwd,
   initialPath,
-  fetchImpl,
-  diagnostics = [],
+  fetchImpl: fetchProp,
+  diagnostics: diagnosticsProp,
+  tests: testsProp,
   onOpenExternal,
+  onHandToAgent,
+  mockMode,
 }: IdeWorkbenchProps) {
+  // `?mode=mock` → fixture-backed transport. Only when the caller did NOT inject a fetch (tests).
+  const isMock = mockMode ?? (fetchProp === undefined && isExplicitMockMode())
+  const fetchImpl = fetchProp ?? (isMock ? createIdeMockFetch() : undefined)
+
   const [treeEntries, setTreeEntries] = useState<IdeTreeEntry[]>([])
   const [treeLoading, setTreeLoading] = useState(true)
   const [treeError, setTreeError] = useState<ApiErrorView | null>(null)
 
-  const [activeFile, setActiveFile] = useState<IdeFileDocument | null>(null)
+  // Multi-tab: ordered paths + per-tab state. `activePath` selects which tab the code view shows.
+  const [openPaths, setOpenPaths] = useState<string[]>([])
+  const [tabs, setTabs] = useState<Record<string, TabState>>({})
+  const [activePath, setActivePath] = useState<string | null>(null)
   const [fileLoading, setFileLoading] = useState(false)
   const [fileError, setFileError] = useState<ApiErrorView | null>(null)
   const [activeLine, setActiveLine] = useState(1)
+  const goToLineRef = useRef<(() => void) | null>(null)
 
-  const [outline, setOutline] = useState<SymbolOutlineNode[]>([])
-  const [diffHunks, setDiffHunks] = useState<GitHunkPatch[]>([])
-
-  // Editing + expected_mtime_ms conflict state
+  // Editing + expected_mtime_ms conflict state (editing is scoped to the active tab)
   const [editing, setEditing] = useState(false)
-  const [draftContent, setDraftContent] = useState('')
   const [saving, setSaving] = useState(false)
   const [saveNotice, setSaveNotice] = useState<string | null>(null)
   const [mtimeConflict, setMtimeConflict] = useState<MtimeConflictInfo | null>(null)
@@ -117,22 +149,47 @@ export function IdeWorkbench({
   // Session-only sensitive value reveal (MUST default to false / masked)
   const [sensitiveRevealed, setSensitiveRevealed] = useState(false)
 
+  // Problems & Test Runner
+  const [diagnostics, setDiagnostics] = useState<DiagnosticItem[]>(diagnosticsProp ?? (isMock ? IDE_MOCK_DIAGNOSTICS : []))
+  const [tests, setTests] = useState<TestRunCase[]>(testsProp ?? (isMock ? IDE_MOCK_TESTS : []))
+  const [testsRunning, setTestsRunning] = useState(false)
+  const [panelOpen, setPanelOpen] = useState(false)
+  const [panelTab, setPanelTab] = useState<'problems' | 'tests'>('problems')
+  const [agentHandoffs, setAgentHandoffs] = useState<HandToAgentPayload[]>([])
+
   // Modals & narrow-viewport drawers
   const [quickOpenVisible, setQuickOpenVisible] = useState(false)
   const [searchVisible, setSearchVisible] = useState(false)
   const [mobileDrawer, setMobileDrawer] = useState<'none' | 'tree' | 'outline'>('none')
 
+  const activeTab = activePath ? tabs[activePath] ?? null : null
+  const activeFile = activeTab?.doc ?? null
+  const draftContent = activeTab?.draft ?? ''
+
+  const openPath = useCallback((path: string) => {
+    setActivePath(path)
+    setOpenPaths((prev) => (prev.includes(path) ? prev : [...prev, path]))
+  }, [])
+
   const loadFile = useCallback(
     async (path: string, targetLine = 1) => {
-      setFileLoading(true)
+      openPath(path)
       setFileError(null)
       setSaveNotice(null)
       setMtimeConflict(null)
-      setEditing(false)
       // Always reset sensitive reveal back to masked when opening a file
       setSensitiveRevealed(false)
       setActiveLine(Math.max(1, targetLine))
 
+      // Already loaded: keep the tab's draft (dirty edits survive tab switches); just leave edit mode.
+      const existing = tabs[path]
+      if (existing) {
+        setEditing(false)
+        return
+      }
+
+      setFileLoading(true)
+      setEditing(false)
       const params = new URLSearchParams({ path })
       if (cwd) params.set('root', cwd)
 
@@ -147,8 +204,10 @@ export function IdeWorkbench({
         return
       }
 
-      setActiveFile(fileRes.data)
-      setDraftContent(fileRes.data.content)
+      setTabs((prev) => ({
+        ...prev,
+        [path]: { doc: fileRes.data, draft: fileRes.data.content, outline: [], hunks: [] },
+      }))
 
       // Fetch AST-lite outline & diff gutter markers in parallel (best-effort)
       const [outlineRes, diffRes] = await Promise.all([
@@ -162,10 +221,20 @@ export function IdeWorkbench({
         }),
       ])
 
-      setOutline(outlineRes.ok ? outlineRes.data.outline : [])
-      setDiffHunks(diffRes.ok ? diffRes.data.hunks : [])
+      setTabs((prev) =>
+        prev[path]
+          ? {
+              ...prev,
+              [path]: {
+                ...prev[path]!,
+                outline: outlineRes.ok ? outlineRes.data.outline : [],
+                hunks: diffRes.ok ? diffRes.data.hunks : [],
+              },
+            }
+          : prev,
+      )
     },
-    [cwd, fetchImpl],
+    [cwd, fetchImpl, openPath, tabs],
   )
 
   const loadTree = useCallback(async () => {
@@ -185,18 +254,62 @@ export function IdeWorkbench({
       return
     }
     setTreeEntries(res.data.entries)
-    if (!activeFile) {
+    if (Object.keys(tabs).length === 0) {
       const target = initialPath ?? firstFilePath(res.data.entries)
       if (target) {
         void loadFile(target, 1)
       }
     }
-  }, [cwd, fetchImpl, initialPath, activeFile, loadFile])
+  }, [cwd, fetchImpl, initialPath, tabs, loadFile])
 
   useEffect(() => {
     void loadTree()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cwd, initialPath])
+
+  // Best-effort diagnostics / tests from the control plane (Fail-Closed: 404 → stays empty, never faked).
+  useEffect(() => {
+    if (diagnosticsProp || testsProp || isMock) return
+    const qs = cwd ? `?root=${encodeURIComponent(cwd)}` : ''
+    void apiRequest(`/api/v1/ide/diagnostics${qs}`, { schema: DiagnosticsResponseSchema, fetchImpl }).then((r) => {
+      if (r.ok) setDiagnostics(r.data.diagnostics)
+    })
+    void apiRequest(`/api/v1/ide/tests${qs}`, { schema: TestsResponseSchema, fetchImpl }).then((r) => {
+      if (r.ok) setTests(r.data.cases)
+    })
+  }, [cwd, fetchImpl, diagnosticsProp, testsProp, isMock])
+
+  const runTests = useCallback(async () => {
+    setTestsRunning(true)
+    const qs = cwd ? `?root=${encodeURIComponent(cwd)}` : ''
+    const r = await apiRequest(`/api/v1/ide/tests${qs}`, { schema: TestsResponseSchema, fetchImpl })
+    setTestsRunning(false)
+    if (r.ok) setTests(r.data.cases)
+    else setFileError(r.error)
+  }, [cwd, fetchImpl])
+
+  const closeTab = useCallback((path: string) => {
+    setOpenPaths((prev) => {
+      const next = prev.filter((p) => p !== path)
+      if (next.length === 0) return prev.length <= 1 ? prev : prev.slice(-1) // never close the last tab
+      const idx = prev.indexOf(path)
+      const fallback = next[Math.max(0, idx - 1)] ?? next[0]!
+      setActivePath((cur) => (cur === path ? fallback : cur))
+      setTabs((all) => {
+        const { [path]: _removed, ...rest } = all
+        void _removed
+        return rest
+      })
+      return next
+    })
+    setEditing(false)
+  }, [])
+
+  const closeOthers = useCallback((keepPath: string) => {
+    setOpenPaths([keepPath])
+    setTabs((all) => (all[keepPath] ? { [keepPath]: all[keepPath]! } : all))
+    setActivePath(keepPath)
+  }, [])
 
   const handleSave = useCallback(async () => {
     if (!activeFile || !editing || saving) return
@@ -218,8 +331,13 @@ export function IdeWorkbench({
 
     setSaving(false)
     if (res.ok) {
-      setActiveFile((prev) =>
-        prev ? { ...prev, content: draftContent, mtime_ms: res.data.mtime_ms } : prev,
+      setTabs((prev) =>
+        prev[activeFile.path]
+          ? {
+              ...prev,
+              [activeFile.path]: { ...prev[activeFile.path]!, doc: { ...activeFile, content: draftContent, mtime_ms: res.data.mtime_ms }, draft: draftContent },
+            }
+          : prev,
       )
       setSaveNotice('已写回磁盘')
       return
@@ -237,7 +355,15 @@ export function IdeWorkbench({
     setFileError(res.error)
   }, [activeFile, cwd, draftContent, editing, fetchImpl, saving])
 
-  // Keyboard shortcuts: ⌘P Quick Open, ⌘⇧F Search, ⌘S Save
+  const handleHandToAgent = useCallback(
+    (payload: HandToAgentPayload) => {
+      setAgentHandoffs((prev) => [...prev, payload])
+      onHandToAgent?.(payload)
+    },
+    [onHandToAgent],
+  )
+
+  // Keyboard shortcuts: ⌘P Quick Open, ⌘⇧F Search, ⌘S Save, ⌘G Go-to-Line
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey
@@ -249,6 +375,11 @@ export function IdeWorkbench({
       } else if (key === 'f' && e.shiftKey) {
         e.preventDefault()
         setSearchVisible(true)
+      } else if (key === 'g' && !e.shiftKey) {
+        if (activeFile) {
+          e.preventDefault()
+          goToLineRef.current?.()
+        }
       } else if (key === 's' && !e.shiftKey) {
         if (editing && activeFile) {
           e.preventDefault()
@@ -261,6 +392,19 @@ export function IdeWorkbench({
   }, [activeFile, editing, handleSave])
 
   const dirty = Boolean(activeFile && editing && draftContent !== activeFile.content)
+
+  const editorTabs: EditorTab[] = useMemo(
+    () =>
+      openPaths.flatMap((p) => {
+        const t = tabs[p]
+        return t ? [{ path: p, language: t.doc.language, dirty: p === activePath ? dirty : t.draft !== t.doc.content }] : []
+      }),
+    [openPaths, tabs, activePath, dirty],
+  )
+
+  const outline = activeTab?.outline ?? []
+  const diffHunks = activeTab?.hunks ?? []
+  const activeLineCount = activeFile ? activeFile.content.split(/\r?\n/).length : 0
 
   const outlinePanel = (
     <div data-testid="ide-outline-panel" className="flex h-full min-h-0 flex-col bg-sidebar">
@@ -307,9 +451,18 @@ export function IdeWorkbench({
     </div>
   )
 
+  const problemCount = diagnostics.filter((d) => d.severity !== 'info').length
+  const failedTests = tests.filter((t) => t.status === 'failed').length
+
+  const openPanel = (tab: 'problems' | 'tests') => {
+    setPanelTab(tab)
+    setPanelOpen(true)
+  }
+
   return (
     <section
       data-testid="ide-workbench"
+      data-mock={isMock || undefined}
       className="flex h-[calc(100vh-11rem)] min-h-[520px] flex-col overflow-hidden rounded-lg border border-hairline bg-card shadow-hud-float"
     >
       {/* Top command toolbar */}
@@ -346,15 +499,47 @@ export function IdeWorkbench({
           </button>
         </div>
 
-        <button
-          type="button"
-          data-testid="ide-mobile-outline-trigger"
-          onClick={() => setMobileDrawer((d) => (d === 'outline' ? 'none' : 'outline'))}
-          className="inline-flex h-7 items-center gap-1 rounded-md border border-hairline bg-control px-2 text-xs text-foreground hover:bg-control-hover lg:hidden"
-        >
-          <ListTree className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>大纲</span>
-        </button>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            data-testid="ide-panel-trigger-problems"
+            aria-pressed={panelOpen && panelTab === 'problems'}
+            onClick={() => (panelOpen && panelTab === 'problems' ? setPanelOpen(false) : openPanel('problems'))}
+            className={`inline-flex h-7 items-center gap-1 rounded-md border border-hairline px-2 text-xs text-foreground hover:bg-control-hover ${
+              panelOpen && panelTab === 'problems' ? 'bg-selected text-brand' : 'bg-control'
+            }`}
+          >
+            <X className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+            <span>问题</span>
+            <span className={`rounded-sm px-1 font-mono text-[10px] tabular-nums ${problemCount > 0 ? 'bg-destructive/15 text-destructive' : 'bg-control text-muted-foreground'}`} data-testid="ide-problem-count">
+              {problemCount}
+            </span>
+          </button>
+          <button
+            type="button"
+            data-testid="ide-panel-trigger-tests"
+            aria-pressed={panelOpen && panelTab === 'tests'}
+            onClick={() => (panelOpen && panelTab === 'tests' ? setPanelOpen(false) : openPanel('tests'))}
+            className={`inline-flex h-7 items-center gap-1 rounded-md border border-hairline px-2 text-xs text-foreground hover:bg-control-hover ${
+              panelOpen && panelTab === 'tests' ? 'bg-selected text-brand' : 'bg-control'
+            }`}
+          >
+            <Bot className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+            <span>测试</span>
+            <span className={`rounded-sm px-1 font-mono text-[10px] tabular-nums ${failedTests > 0 ? 'bg-destructive/15 text-destructive' : 'bg-control text-muted-foreground'}`} data-testid="ide-test-count">
+              {failedTests}
+            </span>
+          </button>
+          <button
+            type="button"
+            data-testid="ide-mobile-outline-trigger"
+            onClick={() => setMobileDrawer((d) => (d === 'outline' ? 'none' : 'outline'))}
+            className="inline-flex h-7 items-center gap-1 rounded-md border border-hairline bg-control px-2 text-xs text-foreground hover:bg-control-hover lg:hidden"
+          >
+            <ListTree className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>大纲</span>
+          </button>
+        </div>
       </div>
 
       {treeError ? <InlineError error={treeError} onAction={() => void loadTree()} className="m-3" /> : null}
@@ -368,50 +553,87 @@ export function IdeWorkbench({
         <aside className="hidden min-h-0 border-r border-hairline lg:block">
           <FileTree
             entries={treeEntries}
-            activePath={activeFile?.path ?? null}
+            activePath={activePath}
             loading={treeLoading}
             onSelectFile={(path) => void loadFile(path, 1)}
             onRefresh={() => void loadTree()}
           />
         </aside>
 
-        <main className="min-h-0 min-w-0">
-          <ReadOnlyCodeView
-            file={activeFile}
-            loading={fileLoading}
+        <main className="flex min-h-0 min-w-0 flex-col">
+          <EditorTabs
+            tabs={editorTabs}
+            activePath={activePath}
+            onSelect={(path) => {
+              if (path !== activePath) void loadFile(path, 1)
+            }}
+            onClose={closeTab}
+            onCloseOthers={closeOthers}
+            activeLineCount={activeLineCount}
             activeLine={activeLine}
-            onSelectLine={setActiveLine}
-            diagnostics={diagnostics}
-            diffHunks={diffHunks}
-            editing={editing}
-            draftContent={draftContent}
-            dirty={dirty}
-            saving={saving}
-            saveNotice={saveNotice}
-            mtimeConflict={mtimeConflict}
-            sensitiveRevealed={sensitiveRevealed}
-            onToggleSensitiveReveal={() => setSensitiveRevealed((v) => !v)}
-            onToggleEditing={() => {
-              if (!activeFile) return
-              if (editing) {
-                setEditing(false)
-                setDraftContent(activeFile.content)
-                setMtimeConflict(null)
-              } else {
-                setDraftContent(activeFile.content)
-                setEditing(true)
-              }
-            }}
-            onChangeDraft={(next) => {
-              setDraftContent(next)
-              setSaveNotice(null)
-            }}
-            onSave={() => void handleSave()}
-            onReloadFile={() => {
-              if (activeFile) void loadFile(activeFile.path, activeLine)
-            }}
-            onOpenExternal={onOpenExternal}
+            onGoToLine={setActiveLine}
+            goToLineRef={goToLineRef}
           />
+          <div className="min-h-0 flex-1">
+            <ReadOnlyCodeView
+              file={activeFile}
+              loading={fileLoading}
+              activeLine={activeLine}
+              onSelectLine={setActiveLine}
+              diagnostics={diagnostics}
+              diffHunks={diffHunks}
+              editing={editing}
+              draftContent={draftContent}
+              dirty={dirty}
+              saving={saving}
+              saveNotice={saveNotice}
+              mtimeConflict={mtimeConflict}
+              sensitiveRevealed={sensitiveRevealed}
+              onToggleSensitiveReveal={() => setSensitiveRevealed((v) => !v)}
+              onToggleEditing={() => {
+                if (!activeFile) return
+                if (editing) {
+                  setEditing(false)
+                  setTabs((prev) => ({ ...prev, [activeFile.path]: { ...prev[activeFile.path]!, draft: activeFile.content } }))
+                  setMtimeConflict(null)
+                } else {
+                  setTabs((prev) => ({ ...prev, [activeFile.path]: { ...prev[activeFile.path]!, draft: activeFile.content } }))
+                  setEditing(true)
+                }
+              }}
+              onChangeDraft={(next) => {
+                if (!activeFile) return
+                setTabs((prev) => ({ ...prev, [activeFile.path]: { ...prev[activeFile.path]!, draft: next } }))
+                setSaveNotice(null)
+              }}
+              onSave={() => void handleSave()}
+              onReloadFile={() => {
+                if (activeFile) {
+                  const path = activeFile.path
+                  setTabs((prev) => {
+                    const { [path]: _r, ...rest } = prev
+                    void _r
+                    return rest
+                  })
+                  void loadFile(path, activeLine)
+                }
+              }}
+              onOpenExternal={onOpenExternal}
+            />
+          </div>
+          {panelOpen ? (
+            <div data-testid="ide-bottom-panel" className="h-48 shrink-0 border-t border-hairline">
+              <ProblemsTestsPanel
+                diagnostics={diagnostics}
+                tests={tests}
+                activePath={activePath}
+                running={testsRunning}
+                onJump={(path, line) => void loadFile(path, line)}
+                onHandToAgent={onHandToAgent ? handleHandToAgent : isMock ? handleHandToAgent : undefined}
+                onRunTests={isMock ? () => setTestsRunning(false) : () => void runTests()}
+              />
+            </div>
+          ) : null}
         </main>
 
         <aside className="hidden min-h-0 border-l border-hairline lg:block">{outlinePanel}</aside>
@@ -441,7 +663,7 @@ export function IdeWorkbench({
                 {mobileDrawer === 'tree' ? (
                   <FileTree
                     entries={treeEntries}
-                    activePath={activeFile?.path ?? null}
+                    activePath={activePath}
                     loading={treeLoading}
                     onSelectFile={(path) => {
                       void loadFile(path, 1)
@@ -457,6 +679,18 @@ export function IdeWorkbench({
           </div>
         ) : null}
       </div>
+
+      {agentHandoffs.length > 0 ? (
+        <div data-testid="ide-agent-handoffs" className="flex items-center gap-2 border-t border-hairline bg-sidebar px-3 py-1 text-[11px] text-muted-foreground">
+          <Bot className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+          <span>
+            已交给 Agent <span className="font-mono text-foreground">{agentHandoffs.length}</span> 项
+          </span>
+          <span className="truncate font-mono" title={agentHandoffs[agentHandoffs.length - 1]?.title}>
+            {agentHandoffs[agentHandoffs.length - 1]?.title}
+          </span>
+        </div>
+      ) : null}
 
       <QuickOpen
         open={quickOpenVisible}

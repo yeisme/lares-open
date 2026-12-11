@@ -29,6 +29,7 @@ export function AudioViewer({ src, name, cues = [], fallbackDurationSec = 0, bar
   const [time, setTime] = useState(0)
   const [duration, setDuration] = useState(fallbackDurationSec)
   const [followCue, setFollowCue] = useState(true)
+  const [speakerFilter, setSpeakerFilter] = useState<string | null>(null)
   const scrubbing = useRef(false)
 
   const effDuration = duration > 0 ? duration : Math.max(fallbackDurationSec, cues.reduce((m, c) => Math.max(m, c.end_sec), 0), 1)
@@ -37,6 +38,8 @@ export function AudioViewer({ src, name, cues = [], fallbackDurationSec = 0, bar
 
   const speakers = Array.from(new Set(cues.map((c) => c.speaker ?? '说话人')))
   const colorOf = (speaker?: string) => SPEAKER_COLORS[speakers.indexOf(speaker ?? '说话人') % SPEAKER_COLORS.length] ?? SPEAKER_COLORS[0]
+  const visibleCues = speakerFilter ? cues.filter((c) => (c.speaker ?? '说话人') === speakerFilter) : cues
+  const speakerCount = (sp: string) => cues.filter((c) => (c.speaker ?? '说话人') === sp).length
 
   useEffect(() => {
     const a = audioRef.current
@@ -134,6 +137,39 @@ export function AudioViewer({ src, name, cues = [], fallbackDurationSec = 0, bar
         </div>
       </div>
 
+      {/* Speaker filter chips */}
+      {speakers.length > 1 ? (
+        <div data-testid="audio-speaker-filter" role="group" aria-label="按说话人筛选" className="flex flex-wrap items-center gap-1 border-b border-hairline bg-card px-2.5 py-1 lg:col-span-2">
+          <span className="mr-1 text-[11px] text-muted-foreground">说话人</span>
+          <button
+            type="button"
+            data-testid="audio-speaker-all"
+            aria-pressed={speakerFilter === null}
+            onClick={() => setSpeakerFilter(null)}
+            className={`h-6 rounded-md border px-2 text-[11px] ${speakerFilter === null ? 'border-brand bg-brand-soft text-brand' : 'border-hairline bg-control text-muted-foreground hover:bg-control-hover hover:text-foreground'}`}
+          >
+            全部 <span className="font-mono tabular-nums">{cues.length}</span>
+          </button>
+          {speakers.map((sp) => {
+            const active = speakerFilter === sp
+            return (
+              <button
+                key={sp}
+                type="button"
+                data-testid={`audio-speaker-${sp}`}
+                aria-pressed={active}
+                onClick={() => setSpeakerFilter((cur) => (cur === sp ? null : sp))}
+                className={`inline-flex h-6 items-center gap-1.5 rounded-md border px-2 text-[11px] ${active ? 'border-brand bg-brand-soft text-brand' : 'border-hairline bg-control text-muted-foreground hover:bg-control-hover hover:text-foreground'}`}
+              >
+                <span className="inline-block h-2 w-2 rounded-full" style={{ background: colorOf(sp) }} aria-hidden="true" />
+                {sp}
+                <span className="font-mono tabular-nums">{speakerCount(sp)}</span>
+              </button>
+            )
+          })}
+        </div>
+      ) : null}
+
       {/* Waveform */}
       <div className="relative min-h-0 overflow-hidden bg-surface-sunken">
         <svg
@@ -164,12 +200,13 @@ export function AudioViewer({ src, name, cues = [], fallbackDurationSec = 0, bar
         >
           {/* centre line */}
           <line x1={PAD} y1={H / 2} x2={W - PAD} y2={H / 2} stroke="var(--bg-hairline)" />
-          {/* cue spans */}
+          {/* cue spans (dimmed when filtered out by speaker) */}
           {cues.map((c, i) => {
             const x = PAD + (c.start_sec / effDuration) * (W - PAD * 2)
             const w = ((c.end_sec - c.start_sec) / effDuration) * (W - PAD * 2)
             const active = i === activeIdx
-            return <rect key={c.id} x={x} y={H / 2 - 3} width={Math.max(1, w)} height={6} rx={1.5} fill={colorOf(c.speaker)} fillOpacity={active ? 0.95 : 0.35} data-testid={`audio-cue-span-${c.id}`} />
+            const filtered = speakerFilter !== null && (c.speaker ?? '说话人') !== speakerFilter
+            return <rect key={c.id} x={x} y={H / 2 - 3} width={Math.max(1, w)} height={6} rx={1.5} fill={colorOf(c.speaker)} fillOpacity={filtered ? 0.08 : active ? 0.95 : 0.35} data-testid={`audio-cue-span-${c.id}`} data-filtered={filtered || undefined} />
           })}
           {/* bars */}
           {wave.map((amp, i) => {
@@ -194,10 +231,12 @@ export function AudioViewer({ src, name, cues = [], fallbackDurationSec = 0, bar
         </div>
         {cues.length === 0 ? (
           <p className="px-3 py-6 text-center text-xs text-muted-foreground">暂无转录字幕（AudioTranscriptCue）</p>
+        ) : visibleCues.length === 0 ? (
+          <p data-testid="audio-transcript-filtered-empty" className="px-3 py-6 text-center text-xs text-muted-foreground">该说话人无字幕</p>
         ) : (
-          <ul className="flex flex-col gap-0.5 p-1.5">
-            {cues.map((c, i) => {
-              const active = i === activeIdx
+          <ul className="flex flex-col gap-0.5 p-1.5" data-testid="audio-cue-list" data-speaker-filter={speakerFilter ?? undefined}>
+            {visibleCues.map((c) => {
+              const active = c.id === cues[activeIdx]?.id
               return (
                 <li key={c.id} id={`cue-${c.id}`}>
                   <button

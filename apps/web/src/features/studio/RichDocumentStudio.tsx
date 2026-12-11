@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { BookOpen, Eye, FileText, GitBranch, Pencil, Plus, RefreshCw, Save, Code2, ListTree } from 'lucide-react'
+import { BookOpen, Check, Download, Eye, FileText, GitBranch, Pencil, Plus, RefreshCw, Save, Code2, ListTree } from 'lucide-react'
 import { z } from 'zod'
 import type { MediaAnnotation, RichDocumentBlock } from '@pa/contracts'
-import { apiRequest, type ApiErrorView } from '../../app/api-transport'
+import { apiRequest, isExplicitMockMode, type ApiErrorView } from '../../app/api-transport'
 import { InlineError, Keycap } from '../../primitives'
 import { buildToc, parseMarkdownToBlocks, serializeBlocksToMarkdown, type TocEntry } from './markdown-blocks'
-import { RichReadMode } from './RichReadMode'
+import { RichReadMode, type SelectionFormatPayload } from './RichReadMode'
 import { RichBlockEditor } from './RichBlockEditor'
 import { MarkdownSourceMode } from './MarkdownSourceMode'
+import { STUDIO_MOCK_DOC, STUDIO_MOCK_DOC_PATH, documentStats, downloadMarkdown, formatReadingTime } from './studio-mock-data'
 
 export type StudioMode = 'read' | 'edit' | 'source'
 
@@ -51,7 +52,11 @@ export interface RichDocumentStudioProps {
   onQuoteSelection?: (payload: { quote: string; headingId: string | null }) => void
   /** Called after a successful write-back. */
   onSaved?: (next: StudioDocumentState) => void
+  /** Called when the user applies Bold / Italic / Code / Link from the floating selection bar. */
+  onFormatSelection?: (payload: SelectionFormatPayload) => void
   className?: string
+  /** Override mock-mode detection (tests). Defaults to the `?mode=mock` URL query. */
+  mockMode?: boolean
 }
 
 type ModeTab = { id: StudioMode; label: string; icon: typeof Eye; keycap: string }
@@ -80,25 +85,32 @@ export function RichDocumentStudio({
   onApplyCode,
   onQuoteSelection,
   onSaved,
+  onFormatSelection,
   className = '',
+  mockMode,
 }: RichDocumentStudioProps) {
+  // `?mode=mock` with no explicit document/path → open the interactive Architecture Spec.
+  const useMockDoc = mockMode ?? (initialDocument === undefined && path === undefined && fetchImpl === undefined && isExplicitMockMode())
+  const bootstrap = initialDocument ?? (useMockDoc ? { path: STUDIO_MOCK_DOC_PATH, raw_markdown: STUDIO_MOCK_DOC, mtime_ms: 1700000000000 } : undefined)
+
   const [doc, setDoc] = useState<StudioDocumentState | null>(
-    initialDocument
+    bootstrap
       ? {
-          path: initialDocument.path,
-          rawMarkdown: initialDocument.raw_markdown,
-          mtimeMs: initialDocument.mtime_ms ?? 0,
+          path: bootstrap.path,
+          rawMarkdown: bootstrap.raw_markdown,
+          mtimeMs: bootstrap.mtime_ms ?? 0,
           serverHeadings: [],
         }
       : null,
   )
-  const [loading, setLoading] = useState(!initialDocument)
+  const [loading, setLoading] = useState(!bootstrap)
   const [error, setError] = useState<ApiErrorView | null>(null)
   const [mode, setMode] = useState<StudioMode>(initialMode)
+  const [exported, setExported] = useState(false)
 
   // blocks are the live state while in edit mode; raw is live in source mode.
-  const [blocks, setBlocks] = useState<RichDocumentBlock[]>(() => parseMarkdownToBlocks(initialDocument?.raw_markdown ?? ''))
-  const [draftRaw, setDraftRaw] = useState(initialDocument?.raw_markdown ?? '')
+  const [blocks, setBlocks] = useState<RichDocumentBlock[]>(() => parseMarkdownToBlocks(bootstrap?.raw_markdown ?? ''))
+  const [draftRaw, setDraftRaw] = useState(bootstrap?.raw_markdown ?? '')
   const [activeHeadingId, setActiveHeadingId] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [saveNotice, setSaveNotice] = useState<string | null>(null)
@@ -107,10 +119,10 @@ export function RichDocumentStudio({
   const [tocOpen, setTocOpen] = useState(true)
 
   // Tracks which side is "dirty" relative to the last synced snapshot.
-  const lastSyncedRaw = useRef(initialDocument?.raw_markdown ?? '')
+  const lastSyncedRaw = useRef(bootstrap?.raw_markdown ?? '')
 
   const load = useCallback(async () => {
-    if (initialDocument) return
+    if (bootstrap) return
     if (!path) {
       setError({ status: 0, code: 'missing_path', message: '未指定文档路径', recovery: '请先在媒体/文件列表中选择一个 .md 文档。', correlation_id: 'studio_path' })
       setLoading(false)
@@ -141,7 +153,7 @@ export function RichDocumentStudio({
     setDraftRaw(next.rawMarkdown)
     setBlocks(parseMarkdownToBlocks(next.rawMarkdown))
     lastSyncedRaw.current = next.rawMarkdown
-  }, [fetchImpl, initialDocument, path, root])
+  }, [fetchImpl, bootstrap, path, root])
 
   useEffect(() => {
     void load()
@@ -229,6 +241,28 @@ export function RichDocumentStudio({
 
   const toc: TocEntry[] = useMemo(() => buildToc(blocks), [blocks])
 
+  // Live document stats (word count / reading time) computed from the canonical raw of the current mode.
+  const liveRaw = mode === 'source' ? draftRaw : serializeBlocksToMarkdown(blocks)
+  const stats = useMemo(() => documentStats(liveRaw, blocks.length), [liveRaw, blocks.length])
+
+  const handleExport = useCallback(() => {
+    if (!doc) return
+    downloadMarkdown(liveRaw, doc.path)
+    setExported(true)
+    window.setTimeout(() => setExported(false), 1400)
+  }, [doc, liveRaw])
+
+  // Floating-bar formatting: hand off to the host, and in Read Mode also copy the Markdown to the clipboard.
+  const handleFormatSelection = useCallback(
+    (payload: SelectionFormatPayload) => {
+      onFormatSelection?.(payload)
+      if (typeof navigator !== 'undefined' && navigator.clipboard) {
+        void navigator.clipboard.writeText(payload.markdown).catch(() => undefined)
+      }
+    },
+    [onFormatSelection],
+  )
+
   const handleBlocksChange = useCallback((next: RichDocumentBlock[]) => {
     setBlocks(next)
     setSaveNotice(null)
@@ -257,6 +291,7 @@ export function RichDocumentStudio({
     <section
       data-testid="rich-document-studio"
       data-mode={mode}
+      data-mock={useMockDoc || undefined}
       className={`flex h-[calc(100vh-11rem)] min-h-[520px] flex-col overflow-hidden rounded-lg border border-hairline bg-card shadow-hud-float ${className}`}
     >
       {/* Toolbar */}
@@ -318,6 +353,17 @@ export function RichDocumentStudio({
           </button>
           <button
             type="button"
+            data-testid="studio-export-md"
+            onClick={handleExport}
+            disabled={!doc}
+            title="导出为 .md（当前模式的规范 Markdown）"
+            className="inline-flex h-7 items-center gap-1 rounded-md border border-hairline bg-control px-2 text-xs text-foreground hover:bg-control-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {exported ? <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" /> : <Download className="h-3.5 w-3.5" aria-hidden="true" />}
+            {exported ? '已导出' : '导出 .md'}
+          </button>
+          <button
+            type="button"
             data-testid="studio-save"
             onClick={() => void save()}
             disabled={saving || !doc}
@@ -355,6 +401,18 @@ export function RichDocumentStudio({
           <span className="inline-flex items-center gap-1 font-mono" title="乐观锁：写回必须携带读取时的 mtime">
             <GitBranch className="h-3 w-3" aria-hidden="true" />
             mtime {doc?.mtimeMs ?? '—'}
+          </span>
+          <span className="mx-1 h-3 w-px bg-hairline" aria-hidden="true" />
+          <span
+            data-testid="studio-doc-stats"
+            data-words={stats.words}
+            data-reading-minutes={stats.readingTimeMin.toFixed(2)}
+            className="inline-flex items-center gap-2 font-mono tabular-nums"
+            title={`${stats.chars} 字符 · ${stats.lines} 行 · ${stats.headings} 标题 · ${stats.blocks} 块`}
+          >
+            <span className="text-foreground">{stats.words.toLocaleString()}</span> 词
+            <span className="text-muted-foreground">·</span>
+            阅读约 <span className="text-foreground">{formatReadingTime(stats.readingTimeMin)}</span>
           </span>
         </div>
       </div>
@@ -396,6 +454,7 @@ export function RichDocumentStudio({
                 blocks={blocks}
                 activeHeadingId={activeHeadingId}
                 onQuoteSelection={onQuoteSelection}
+                onFormatSelection={handleFormatSelection}
                 onApplyCode={onApplyCode}
               />
             </div>

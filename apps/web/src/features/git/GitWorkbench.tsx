@@ -20,6 +20,7 @@ import {
 } from '@pa/contracts'
 import {
   Archive,
+  CheckCircle2,
   GitBranch,
   GitCommitHorizontal,
   GitCompareArrows,
@@ -29,12 +30,13 @@ import {
   Trash2,
 } from 'lucide-react'
 import { z } from 'zod'
-import { apiRequest, type ApiErrorView } from '../../app/api-transport'
+import { apiRequest, isExplicitMockMode, type ApiErrorView } from '../../app/api-transport'
 import { ConfirmDialog, InlineError } from '../../primitives'
 import { ChangesList } from './ChangesList'
-import { CommitLaneGraph } from './CommitLaneGraph'
+import { CommitLaneGraph, type CommitFileChange } from './CommitLaneGraph'
 import { DiffReview } from './DiffReview'
 import { WorktreeLeases } from './WorktreeLeases'
+import { createGitMockFetch } from './git-mock-data'
 
 const GraphResponseSchema = z.object({ nodes: z.array(GitCommitGraphNodeSchema) })
 const BranchesResponseSchema = z.object({ branches: z.array(GitBranchItemSchema) })
@@ -44,6 +46,12 @@ const WorktreesResponseSchema = z.object({
   worktrees: z.array(z.object({ path: z.string(), branch: z.string().optional() })).optional(),
 })
 const HunksResponseSchema = z.object({ hunks: z.array(GitHunkPatchSchema) })
+/** Commit detail (files changed) — optional endpoint; Live Mode is Fail-Closed when it is absent. */
+const CommitDetailResponseSchema = z.object({
+  sha: z.string(),
+  short_sha: z.string(),
+  files: z.array(z.object({ path: z.string(), status: z.enum(['M', 'A', 'D', 'R', 'C', 'U', '?']), insertions: z.number().default(0), deletions: z.number().default(0) })).default([]),
+})
 
 export type GitSectionTab = 'changes' | 'review' | 'history'
 export type GitHistorySubTab = 'graph' | 'branches' | 'stashes' | 'worktrees'
@@ -62,14 +70,20 @@ export interface GitWorkbenchProps {
   fetchImpl?: typeof fetch
   initialSection?: GitSectionTab
   initialHistorySubTab?: GitHistorySubTab
+  /** Override mock-mode detection (tests). Defaults to the `?mode=mock` URL query. */
+  mockMode?: boolean
 }
 
 export function GitWorkbench({
   cwd,
-  fetchImpl,
+  fetchImpl: fetchProp,
   initialSection = 'changes',
   initialHistorySubTab = 'graph',
+  mockMode,
 }: GitWorkbenchProps) {
+  // `?mode=mock` → fixture-backed transport. Only when the caller did NOT inject a fetch (tests).
+  const isMock = mockMode ?? (fetchProp === undefined && isExplicitMockMode())
+  const fetchImpl = fetchProp ?? (isMock ? createGitMockFetch() : undefined)
   const [section, setSection] = useState<GitSectionTab>(initialSection)
   const [historySubTab, setHistorySubTab] = useState<GitHistorySubTab>(initialHistorySubTab)
 
@@ -86,6 +100,10 @@ export function GitWorkbench({
   const [mergePreview, setMergePreview] = useState<GitMergeTreePreview | null>(null)
   const [mergeLoading, setMergeLoading] = useState(false)
   const [selectedCommitSha, setSelectedCommitSha] = useState<string | null>(null)
+  const [commitFiles, setCommitFiles] = useState<CommitFileChange[] | null>(null)
+  const [commitFilesLoading, setCommitFilesLoading] = useState(false)
+  const [commitFilesUnavailable, setCommitFilesUnavailable] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
 
   const [newBranchName, setNewBranchName] = useState('')
   const [stashMessage, setStashMessage] = useState('')
@@ -218,6 +236,50 @@ export function GitWorkbench({
     }
   }
 
+  // Commit node inspector: fetch files for the selected sha (Fail-Closed on 404/5xx).
+  const loadCommitFiles = useCallback(
+    async (sha: string) => {
+      setCommitFiles(null)
+      setCommitFilesUnavailable(false)
+      setCommitFilesLoading(true)
+      const params = new URLSearchParams({ sha })
+      if (cwd) params.set('cwd', cwd)
+      const res = await apiRequest(`/api/v1/git/commit-detail?${params.toString()}`, {
+        schema: CommitDetailResponseSchema,
+        fetchImpl,
+      })
+      setCommitFilesLoading(false)
+      if (res.ok) setCommitFiles(res.data.files)
+      else setCommitFilesUnavailable(true)
+    },
+    [cwd, fetchImpl],
+  )
+
+  const handleSelectCommit = useCallback(
+    (node: GitCommitGraphNode) => {
+      setSelectedCommitSha(node.sha)
+      void loadCommitFiles(node.sha)
+    },
+    [loadCommitFiles],
+  )
+
+  const handleCherryPick = async (sha: string) => {
+    setNotice(null)
+    const ok = await mutateAndRefresh('/api/v1/git/cherry-pick', 'POST', { sha })
+    if (ok) setNotice(`已将 ${sha.slice(0, 7)} cherry-pick 到 ${snapshot?.branch ?? '当前分支'}`)
+  }
+
+  const handleCreateWorktreeFromCommit = async (sha: string) => {
+    setNotice(null)
+    const branch = `wt/${sha.slice(0, 7)}`
+    const ok = await mutateAndRefresh('/api/v1/git/worktrees', 'POST', { action: 'add', branch, start_point: sha })
+    if (ok) {
+      setNotice(`已从 ${sha.slice(0, 7)} 创建 Worktree ${branch}`)
+      setSection('history')
+      setHistorySubTab('worktrees')
+    }
+  }
+
   const handleConfirmDanger = async () => {
     if (!pendingDanger) return
     const payload = GitDangerousActionConfirmSchema.parse({
@@ -266,6 +328,7 @@ export function GitWorkbench({
   return (
     <section
       data-testid="git-workbench"
+      data-mock={isMock || undefined}
       className="flex flex-col gap-4 rounded-lg border border-hairline bg-card p-4 shadow-hud-float"
     >
       {/* Workbench Header + 3 internal section tabs */}
@@ -353,6 +416,12 @@ export function GitWorkbench({
       </div>
 
       {error ? <InlineError error={error} onAction={() => void loadAll()} /> : null}
+      {notice ? (
+        <div data-testid="git-notice" role="status" className="flex items-start gap-2 rounded-md border border-success/40 bg-success/10 px-3 py-2 text-xs text-foreground">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-success" aria-hidden="true" />
+          <span>{notice}</span>
+        </div>
+      ) : null}
 
       {/* Section 1: Changes */}
       {section === 'changes' ? (
@@ -407,9 +476,9 @@ export function GitWorkbench({
             void mutateAndRefresh('/api/v1/git/unstage', 'POST', { path, hunk_id: hunkId })
           }
           onRunMergeTree={(baseRef, headRef) => void handleRunMergeTree(baseRef, headRef)}
+          onCopyPatch={(patch, hunk) => setNotice(`已复制 Hunk #${hunk.hunk_id}（${patch.split('\n').length} 行 unified diff）`)}
         />
       ) : null}
-
       {/* Section 3: History (CommitLaneGraph + Branches + Stashes + Worktrees) */}
       {section === 'history' ? (
         <div className="space-y-3">
@@ -446,7 +515,14 @@ export function GitWorkbench({
             <CommitLaneGraph
               nodes={graphNodes}
               selectedSha={selectedCommitSha}
-              onSelectCommit={(node) => setSelectedCommitSha(node.sha)}
+              onSelectCommit={handleSelectCommit}
+              commitFiles={commitFiles}
+              commitFilesLoading={commitFilesLoading}
+              commitFilesUnavailable={commitFilesUnavailable}
+              currentBranch={snapshot?.branch ?? null}
+              busy={busy}
+              onCherryPick={handleCherryPick}
+              onCreateWorktree={handleCreateWorktreeFromCommit}
             />
           ) : null}
 

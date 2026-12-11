@@ -12,13 +12,14 @@ import {
 } from 'lucide-react'
 import { z } from 'zod'
 import type { MediaAnnotation, VideoCutSegment } from '@pa/contracts'
-import { apiRequest, type ApiErrorView } from '../../app/api-transport'
+import { apiRequest, isExplicitMockMode, type ApiErrorView } from '../../app/api-transport'
 import { InlineError } from '../../primitives'
 import { ImageViewer } from './ImageViewer'
 import { VideoViewer } from './VideoViewer'
 import { AudioViewer } from './AudioViewer'
 import { PdfViewer, TableViewer } from './DocumentViewer'
 import { OtherMediaViewer } from './OtherMediaViewer'
+import { MEDIA_MOCK_ANNOTATIONS, MEDIA_MOCK_COMPARE, MEDIA_MOCK_CUT_SEGMENTS, MEDIA_MOCK_DATA, MEDIA_MOCK_EXIF, MEDIA_MOCK_ITEMS, MEDIA_MOCK_TRANSCRIPTS } from './media-mock-data'
 import {
   MEDIA_TAB_HINT,
   MEDIA_TAB_LABEL,
@@ -65,6 +66,8 @@ export interface MediaWorkbenchProps {
   /** Receives the `@media …` mention text for the Agent composer. */
   onAttachToAgent?: (mention: string) => void
   className?: string
+  /** Override mock-mode detection (tests). Defaults to the `?mode=mock` URL query. */
+  mockMode?: boolean
 }
 
 const TAB_ICON: Record<MediaTabId, typeof ImageIcon> = {
@@ -81,17 +84,27 @@ const DEFAULT_FILE_URL = (item: MediaItem) => `/api/v1/ide/file?path=${encodeURI
 
 export function MediaWorkbench({
   root,
-  fetchImpl,
-  fileUrlFor = DEFAULT_FILE_URL,
-  initialItems,
+  fetchImpl: fetchProp,
+  fileUrlFor: fileUrlForProp,
+  initialItems: initialItemsProp,
   initialTab,
-  transcripts = {},
-  cutSegments = {},
-  annotations,
+  transcripts: transcriptsProp,
+  cutSegments: cutSegmentsProp,
+  annotations: annotationsProp,
   onAnnotationsChange,
   onAttachToAgent,
   className = '',
+  mockMode,
 }: MediaWorkbenchProps) {
+  // `?mode=mock` → inline data-URL gallery across all 6 categories + Other. Only when not injected (tests).
+  const isMock = mockMode ?? (initialItemsProp === undefined && fetchProp === undefined && isExplicitMockMode())
+  const fetchImpl = fetchProp
+  const initialItems = initialItemsProp ?? (isMock ? MEDIA_MOCK_ITEMS : undefined)
+  const transcripts = transcriptsProp ?? (isMock ? MEDIA_MOCK_TRANSCRIPTS : {})
+  const cutSegments = cutSegmentsProp ?? (isMock ? MEDIA_MOCK_CUT_SEGMENTS : {})
+  const annotations = annotationsProp ?? (isMock ? MEDIA_MOCK_ANNOTATIONS : undefined)
+  const fileUrlFor = fileUrlForProp ?? (isMock ? (item: MediaItem) => MEDIA_MOCK_DATA[item.path] ?? `/api/v1/ide/file?path=${encodeURIComponent(item.path)}&raw=1` : DEFAULT_FILE_URL)
+
   const [items, setItems] = useState<MediaItem[]>(initialItems ?? [])
   const [counts, setCounts] = useState<Record<string, number>>({})
   const [truncated, setTruncated] = useState(false)
@@ -111,7 +124,7 @@ export function MediaWorkbench({
     const qs = params.toString()
     const res = await apiRequest(`/api/v1/mira/media/list${qs ? `?${qs}` : ''}`, {
       schema: MediaListResponseSchema,
-      fetchImpl,
+      fetchImpl: fetchProp,
     })
     setLoading(false)
     if (!res.ok) {
@@ -121,7 +134,7 @@ export function MediaWorkbench({
     setItems(res.data.items)
     setCounts(res.data.counts)
     setTruncated(res.data.truncated)
-  }, [fetchImpl, initialItems, root])
+  }, [fetchProp, initialItems, root])
 
   useEffect(() => {
     void load()
@@ -186,6 +199,7 @@ export function MediaWorkbench({
     <section
       data-testid="media-workbench"
       data-active-tab={tab}
+      data-mock={isMock || undefined}
       className={`flex h-[calc(100vh-11rem)] min-h-[520px] flex-col overflow-hidden rounded-lg border border-hairline bg-card shadow-hud-float ${className}`}
     >
       {/* Top-level category tabs: exactly 6 + optional Other */}
@@ -319,6 +333,8 @@ export function MediaWorkbench({
             <ImageViewer
               src={fileUrlFor(active)}
               name={active.name}
+              compareSrc={isMock ? (MEDIA_MOCK_COMPARE[active.path] ?? null) : null}
+              exif={isMock ? MEDIA_MOCK_EXIF[active.name] : undefined}
               annotations={annotationsForActive}
               onAddAnnotation={addAnnotation}
               onRemoveAnnotation={removeAnnotation}
