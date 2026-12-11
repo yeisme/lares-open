@@ -6,7 +6,7 @@ import { buildWolMagicPacket, dispatchWake, parseMacAddress, formatMacAddress } 
 import { validateRemoteDesktopTunnel } from './remote-desktop-tunnel.js'
 import { parseSshConfig, connectableHosts, tokenize, splitDirective } from './ssh-config-parser.js'
 import { parseHerdrTranscript, stripAnsi, parseNumberedPrompt } from './herdr-transcript-parser.js'
-import { projectNativeAgentQuota, AGENT_QUOTA_SCHEMA } from './quota.js'
+import { projectNativeAgentQuota, measurementStateOf, AGENT_QUOTA_SCHEMA } from './quota.js'
 import { NativeAgentQuotaSnapshotSchema, AGENT_RUNTIME_IDS } from '../../../packages/contracts/src/mira-orchestration.js'
 
 describe('device-wake', () => {
@@ -210,6 +210,41 @@ describe('fleet quota: pure 7-agent native quota', () => {
     expect(by.ollama).toMatchObject({ source: 'local_runtime', primary_window_label: 'local' })
     for (const r of ['gemini', 'pi'] as const) expect(by[r]).toMatchObject({ primary_used_pct: 0, supports_swarm: false, machine_ref: 'hub' })
     expect(JSON.stringify(snap).toLowerCase()).not.toContain('magpie')
+  })
+  test('unknown-not-zero: only a real reading is measured; missing windows are unknown, never a fake 0%', () => {
+    const snap = projectNativeAgentQuota({ items: rows }, { machineRef: 'hub', generatedAt: '2026-12-10T12:00:00.000Z' })
+    const state = Object.fromEntries(snap.items.map((i) => [i.runtime, i.measurement_state]))
+    // A row that reported a live window is measured.
+    expect(state.claude_code).toBe('measured')
+    expect(state.codex).toBe('measured')
+    // Rows with no reading, an idle local runtime, or no row at all are unknown.
+    expect(state.ollama).toBe('unknown')
+    for (const r of ['agy', 'kimi', 'gemini', 'pi'] as const) {
+      expect(state[r]).toBe('unknown')
+      expect(snap.items.find((i) => i.runtime === r)!.primary_used_pct).toBe(0) // still a number for old consumers
+    }
+    // Every one of the 7 items carries the field.
+    expect(snap.items.every((i) => ['measured', 'estimated', 'unknown'].includes(i.measurement_state))).toBe(true)
+  })
+  test('a session-counter percentage is estimated, and a measured claim without a number fails closed to unknown', () => {
+    expect(measurementStateOf(undefined)).toBe('unknown')
+    expect(measurementStateOf({ runtime: 'codex' })).toBe('unknown')
+    expect(measurementStateOf({ runtime: 'codex', primary_used_pct: NaN })).toBe('unknown')
+    expect(measurementStateOf({ runtime: 'codex', primary_used_pct: null as unknown as number })).toBe('unknown')
+    expect(measurementStateOf({ runtime: 'codex', primary_used_pct: 0 })).toBe('measured') // a real 0% reading is measured
+    expect(measurementStateOf({ runtime: 'codex', primary_used_pct: 40, source: 'native_probe' })).toBe('measured')
+    expect(measurementStateOf({ runtime: 'pi', primary_used_pct: 12, source: 'session_counter' })).toBe('estimated')
+    // The node hint can only narrow measured -> estimated, never manufacture a measurement.
+    expect(measurementStateOf({ runtime: 'codex', primary_used_pct: 40, measurement_state: 'estimated' })).toBe('estimated')
+    expect(measurementStateOf({ runtime: 'codex', primary_used_pct: 40, measurement_state: 'measured' })).toBe('measured')
+    expect(measurementStateOf({ runtime: 'codex', measurement_state: 'measured' })).toBe('unknown')
+    expect(measurementStateOf({ runtime: 'codex', primary_used_pct: undefined, measurement_state: 'estimated' })).toBe('unknown')
+    // And the projector agrees with the classifier for the same row.
+    const pi = projectNativeAgentQuota([{ runtime: 'pi', primary_used_pct: 12, source: 'session_counter' }]).items.find((i) => i.runtime === 'pi')!
+    expect(pi).toMatchObject({ primary_used_pct: 12, measurement_state: 'estimated', source: 'session_counter' })
+    const bogus = projectNativeAgentQuota([{ runtime: 'kimi', primary_used_pct: 30, measurement_state: 'measured' }, { runtime: 'agy', measurement_state: 'measured' }]).items
+    expect(bogus.find((i) => i.runtime === 'kimi')!.measurement_state).toBe('measured')
+    expect(bogus.find((i) => i.runtime === 'agy')!.measurement_state).toBe('unknown')
   })
   test('accepts a bare array, clamps percentages, and fills honest display names', () => {
     const snap = projectNativeAgentQuota([{ runtime: 'gemini', window_5h_pct: 140, window_7d_pct: -3, source: 'weird' }], { machineRef: 'm' })

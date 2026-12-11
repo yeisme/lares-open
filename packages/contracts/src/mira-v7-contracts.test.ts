@@ -4,7 +4,9 @@ import {
   ExclusiveSwarmBoardSchema,
   GitChangesSnapshotSchema,
   GitDangerousActionConfirmSchema,
+  NativeAgentQuotaItemSchema,
   NativeAgentQuotaSnapshotSchema,
+  QuotaMeasurementStateSchema,
   RichDocumentSchema,
   SubagentNodeSchema,
   WorkspaceSearchQuerySchema,
@@ -150,5 +152,60 @@ describe('Wave M0 additive contracts (Mira Studio v7)', () => {
         ],
       }).success,
     ).toBe(true)
+  })
+})
+
+describe('Quota unknown-not-zero (ADR 0012 D3.2)', () => {
+  const baseItem = {
+    runtime: 'codex',
+    display_name: 'Codex',
+    machine_ref: 'mac-studio',
+    account_label: 'codex@abcd',
+    supports_swarm: false,
+    primary_window_label: '5h window',
+    primary_used_pct: 0,
+  }
+
+  it('measurement_state is additive and defaults to unknown for payloads that predate it', () => {
+    // A legacy item without the field must parse (backward compatible) and be treated as
+    // unmeasured, so no existing producer breaks and no UI mistakes it for a real 0%.
+    const legacy = NativeAgentQuotaItemSchema.parse(baseItem)
+    expect(legacy.measurement_state).toBe('unknown')
+    expect(legacy.primary_used_pct).toBe(0) // the number is still present for old consumers
+    expect(NativeAgentQuotaItemSchema.safeParse(baseItem).success).toBe(true)
+  })
+
+  it('accepts exactly measured | estimated | unknown and rejects anything else', () => {
+    expect(QuotaMeasurementStateSchema.options).toEqual(['measured', 'estimated', 'unknown'])
+    for (const state of ['measured', 'estimated', 'unknown'] as const) {
+      expect(NativeAgentQuotaItemSchema.parse({ ...baseItem, measurement_state: state }).measurement_state).toBe(state)
+    }
+    for (const bad of ['MEASURED', 'guessed', 'zero', '', null, 0, true]) {
+      expect(NativeAgentQuotaItemSchema.safeParse({ ...baseItem, measurement_state: bad }).success).toBe(false)
+    }
+  })
+
+  it('primary_used_pct stays a required 0-100 number (no silent widening of the existing field)', () => {
+    const { primary_used_pct: _omit, ...withoutPct } = baseItem
+    expect(NativeAgentQuotaItemSchema.safeParse(withoutPct).success).toBe(false)
+    for (const bad of [-1, 100.5, NaN, '50', null]) {
+      expect(NativeAgentQuotaItemSchema.safeParse({ ...baseItem, primary_used_pct: bad }).success).toBe(false)
+    }
+    expect(NativeAgentQuotaItemSchema.safeParse({ ...baseItem, primary_used_pct: 100, measurement_state: 'measured' }).success).toBe(true)
+  })
+
+  it('a full snapshot carries measurement_state per item and round-trips through JSON', () => {
+    const snap = NativeAgentQuotaSnapshotSchema.parse({
+      schema: 'lares.agent_quota.v1',
+      generated_at: '2026-12-10T12:00:00Z',
+      items: [
+        { ...baseItem, primary_used_pct: 82, measurement_state: 'measured' },
+        { ...baseItem, runtime: 'pi', display_name: 'Pi', primary_used_pct: 12, source: 'session_counter', measurement_state: 'estimated' },
+        { ...baseItem, runtime: 'ollama', display_name: 'Ollama', account_label: '', primary_window_label: 'local', source: 'local_runtime' },
+      ],
+    })
+    expect(snap.items.map((i) => i.measurement_state)).toEqual(['measured', 'estimated', 'unknown'])
+    // JSON round-trip preserves the field (it is a real wire field, not a parse-time only default).
+    expect(JSON.parse(JSON.stringify(snap)).items.map((i: { measurement_state: string }) => i.measurement_state)).toEqual(['measured', 'estimated', 'unknown'])
   })
 })

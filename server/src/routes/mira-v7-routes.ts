@@ -658,7 +658,10 @@ function localNativeQuotaRows(): unknown[] {
       runtime: r.runtime, display_name: r.display_name, machine_ref: 'local', account_label: `${r.runtime}@${host}`,
       status: !isConfigured ? 'unconfigured' : primary ? 'active' : 'idle', supports_swarm: r.supports_swarm,
       ...(w5 ? { window_5h_pct: w5.used_pct } : {}), ...(w7 ? { window_7d_pct: w7.used_pct } : {}), ...(primary?.resets_at ? { reset_at: primary.resets_at } : {}),
-      tokens_used: 0, tokens_limit: 0, primary_window_label: r.runtime === 'ollama' ? 'local' : primary?.kind === 'weekly' ? '7d window' : '5h window', primary_used_pct: primary?.used_pct ?? 0,
+      tokens_used: 0, tokens_limit: 0, primary_window_label: r.runtime === 'ollama' ? 'local' : primary?.kind === 'weekly' ? '7d window' : '5h window',
+      // Unknown-not-zero: omit the reading entirely when no live window exists so the projector
+      // reports `measurement_state: 'unknown'` instead of a fabricated, "measured" 0%.
+      ...(primary ? { primary_used_pct: primary.used_pct } : {}),
       secondary_summary: w5 && w7 ? '' : w5 ? '7d window not reported' : w7 ? '5h window not reported' : isConfigured ? 'No live window reported' : 'Not configured on this machine',
       today_tokens: 0, source: isConfigured ? 'local_runtime' : 'native_probe',
     }

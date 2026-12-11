@@ -57,6 +57,11 @@ describe('Mira v7 routes', () => {
       expect(r.json.schema).toBe('lares.agent_quota.v1')
       expect(r.json.items).toHaveLength(7)
       expect(r.json.items.map((i: any) => i.runtime)).toEqual([...AGENT_RUNTIME_IDS])
+      // Unknown-not-zero: with no live window on this machine no row may pretend 0% was measured.
+      for (const item of r.json.items) {
+        expect(item.measurement_state).toBe('unknown')
+        expect(item.primary_used_pct).toBe(0) // still a number for backward compatibility
+      }
       expect(JSON.stringify(r.json).toLowerCase()).not.toContain('magpie')
     }
   })
@@ -420,6 +425,8 @@ describe('Mira v7 routes', () => {
       expect(() => NativeAgentQuotaSnapshotSchema.parse(j.quota)).not.toThrow()
       expect(j.quota.items).toHaveLength(7)
       expect(j.quota.items.map((i: any) => i.runtime)).toEqual([...AGENT_RUNTIME_IDS])
+      // Bootstrap quota obeys the same unknown-not-zero contract as /quota/agents.
+      for (const item of j.quota.items) expect(item.measurement_state).toBe('unknown')
       expect(j.swarm_supported_runtimes).toEqual(['agy', 'kimi'])
       expect(Array.isArray(j.ssh_hosts)).toBe(true)
       expect(j.subagents.total_sessions).toBeGreaterThanOrEqual(1) // earlier tests spawned sess-1
