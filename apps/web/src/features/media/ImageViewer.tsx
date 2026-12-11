@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as RPointerEvent, type WheelEvent } from 'react'
-import { AtSign, Crosshair, Grid3x3, Maximize2, Minus, Plus, RotateCcw, Scan, X } from 'lucide-react'
+import { AtSign, Crosshair, Grid3x3, Info, Maximize2, Minus, Plus, RotateCcw, Scan, X } from 'lucide-react'
 import type { MediaAnnotation } from '@pa/contracts'
 import { AnnotationLayer, ANNOTATION_TOOL_META, type AnnotationTool } from './AnnotationLayer'
 import { formatMediaMention, isAnnotationInBounds } from './media-utils'
@@ -16,6 +16,8 @@ export interface ImageViewerProps {
   /** Emits the `@media …` text to attach to the Agent composer. */
   onAttachToAgent?: (mention: string, annotation: MediaAnnotation) => void
   initialAnnotations?: MediaAnnotation[]
+  /** Optional EXIF / metadata rows shown in a collapsible strip under the stage. */
+  exif?: Array<[string, string]>
   className?: string
 }
 
@@ -37,6 +39,7 @@ export function ImageViewer({
   onRemoveAnnotation,
   onAttachToAgent,
   initialAnnotations = [],
+  exif,
   className = '',
 }: ImageViewerProps) {
   const [zoom, setZoom] = useState(1)
@@ -48,6 +51,7 @@ export function ImageViewer({
   const [compare, setCompare] = useState(compareSrc !== null)
   const [split, setSplit] = useState(50)
   const [natural, setNatural] = useState<{ w: number; h: number } | null>(null)
+  const [exifOpen, setExifOpen] = useState(false)
 
   const controlled = annotations !== undefined
   const list = controlled ? annotations : localAnnotations
@@ -336,6 +340,34 @@ export function ImageViewer({
           {compare ? <span>split {Math.round(split)}%</span> : null}
         </div>
       </div>
+
+      {/* EXIF / metadata strip (collapsible) */}
+      {exif && exif.length > 0 ? (
+        <div data-testid="image-exif-strip" className="border-t border-hairline bg-sidebar">
+          <button
+            type="button"
+            data-testid="image-exif-toggle"
+            aria-expanded={exifOpen}
+            onClick={() => setExifOpen((v) => !v)}
+            className="flex w-full items-center gap-2 px-2.5 py-1 text-[11px] text-muted-foreground hover:bg-control-hover hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Info className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>元数据</span>
+            <span className="font-mono">{exif.length}</span>
+            <span className="ml-auto font-mono">{exifOpen ? '收起' : '展开'}</span>
+          </button>
+          {exifOpen ? (
+            <dl data-testid="image-exif-rows" className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5 px-2.5 pb-2 font-mono text-[11px]">
+              {exif.map(([k, v]) => (
+                <div key={k} className="contents">
+                  <dt className="text-muted-foreground">{k}</dt>
+                  <dd data-testid={`image-exif-${k}`} className="truncate text-foreground">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          ) : null}
+        </div>
+      ) : null}
 
       {/* Annotation list + attach */}
       <div data-testid="image-annotation-list" className="border-t border-hairline bg-card px-2.5 py-1.5">

@@ -9,7 +9,9 @@ import {
   Plus,
   RefreshCw,
   RotateCcw,
+  Sparkles,
 } from 'lucide-react'
+import { COMMIT_PREFIX_META, QUICK_COMMIT_PREFIXES, generateCommitMessage, type CommitPrefix } from './git-mock-data'
 
 const STATUS_STYLE: Record<GitFileStatus, string> = {
   M: 'text-warning',
@@ -48,6 +50,38 @@ export function ChangesList({
 }: ChangesListProps) {
   const [message, setMessage] = useState('')
   const [amend, setAmend] = useState(false)
+  const [generatedRationale, setGeneratedRationale] = useState<string | null>(null)
+
+  const staged = snapshot?.staged ?? []
+
+  /** Prefix chips: prepend a missing prefix (or swap an existing one); clicking the active prefix removes it. */
+  const applyPrefix = (prefix: CommitPrefix) => {
+    setGeneratedRationale(null)
+    const re = /^(\w+)(\([^)]*\))?(!)?:\s*/
+    const m = re.exec(message)
+    const currentPrefix = m ? (m[1]!.toLowerCase() as CommitPrefix) : null
+    if (currentPrefix === prefix) {
+      setMessage(message.replace(re, ''))
+      return
+    }
+    const rest = m ? message.replace(re, '') : message
+    setMessage(`${COMMIT_PREFIX_META[prefix].label} ${rest.trimStart()}`)
+  }
+
+  const detectPrefix = (): CommitPrefix | null => {
+    const m = /^(\w+)(?:\([^)]*\))?!?:\s*/.exec(message)
+    return m ? ((m[1]!.toLowerCase() as CommitPrefix) in COMMIT_PREFIX_META ? (m[1]!.toLowerCase() as CommitPrefix) : null) : null
+  }
+
+  const handleGenerate = () => {
+    if (staged.length === 0) return
+    const gen = generateCommitMessage(staged)
+    const full = [gen.subject, ...gen.body].join('\n')
+    setMessage(full)
+    setGeneratedRationale(gen.rationale)
+  }
+
+  const activePrefix = detectPrefix()
 
   const handleSubmitCommit = (e: React.FormEvent) => {
     e.preventDefault()
@@ -150,16 +184,58 @@ export function ChangesList({
       {/* Commit composer */}
       <form
         onSubmit={handleSubmitCommit}
+        data-testid="git-commit-composer"
         className="space-y-2 rounded-md border border-hairline bg-sidebar p-3"
       >
+        {/* Conventional Commit prefix chips + AI generator */}
+        <div className="flex flex-wrap items-center gap-1">
+          <span className="mr-1 text-[11px] text-muted-foreground">前缀</span>
+          {QUICK_COMMIT_PREFIXES.map((p) => {
+            const active = activePrefix === p
+            return (
+              <button
+                key={p}
+                type="button"
+                data-testid={`git-commit-prefix-${p}`}
+                aria-pressed={active}
+                title={`${COMMIT_PREFIX_META[p].label} ${COMMIT_PREFIX_META[p].hint}`}
+                onClick={() => applyPrefix(p)}
+                className={`h-6 rounded-md border px-2 font-mono text-[11px] font-medium transition-colors ${
+                  active ? 'border-brand bg-brand-soft text-brand' : 'border-hairline bg-control text-muted-foreground hover:bg-control-hover hover:text-foreground'
+                }`}
+              >
+                {COMMIT_PREFIX_META[p].label}
+              </button>
+            )
+          })}
+          <button
+            type="button"
+            data-testid="git-commit-generate"
+            onClick={handleGenerate}
+            disabled={staged.length === 0}
+            title={staged.length === 0 ? '先暂存文件再生成' : '从暂存 Diff 生成 Conventional Commit 说明'}
+            className="ml-auto inline-flex h-6 items-center gap-1 rounded-md bg-brand px-2 text-[11px] font-medium text-brand-foreground hover:opacity-90 disabled:opacity-50"
+          >
+            <Sparkles className="h-3 w-3" aria-hidden="true" />
+            AI 生成
+          </button>
+        </div>
         <textarea
           data-testid="git-commit-message-input"
           value={message}
-          onChange={(e) => setMessage(e.target.value)}
+          onChange={(e) => {
+            setMessage(e.target.value)
+            setGeneratedRationale(null)
+          }}
           placeholder="输入提交说明（Commit message）..."
-          rows={2}
+          rows={3}
           className="w-full resize-none rounded-md border border-hairline bg-surface-sunken px-2.5 py-2 font-mono text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         />
+        {generatedRationale ? (
+          <p data-testid="git-commit-rationale" className="truncate font-mono text-[10px] text-muted-foreground" title={generatedRationale}>
+            依据：{generatedRationale}
+          </p>
+        ) : null}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
             <input

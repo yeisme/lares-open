@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { highlightLine, normalizeLang, type CodeToken } from '@pa/ui-kit'
-import { AlertTriangle, Check, CheckCircle2, ClipboardCopy, CornerDownRight, Info, Lightbulb, ShieldAlert, XCircle } from 'lucide-react'
+import { AlertTriangle, Check, CheckCircle2, ClipboardCopy, CornerDownRight, Info, Lightbulb, Link2, ShieldAlert, XCircle } from 'lucide-react'
 import type { RichCalloutKind, RichDocumentBlock } from '@pa/contracts'
 import { formatLatex, parseInline, safeId, type InlineNode, type MathSegment } from './markdown-blocks'
 import { LazyMermaid } from './LazyMermaid'
@@ -11,6 +11,8 @@ export interface RichReadModeProps {
   activeHeadingId?: string | null
   /** Called with `{ quote, headingId }` when the user selects text and chooses "quote". */
   onQuoteSelection?: (payload: { quote: string; headingId: string | null }) => void
+  /** Called when the user applies Bold / Italic / Code / Link to the selection (Markdown inline syntax). */
+  onFormatSelection?: (payload: SelectionFormatPayload) => void
   /** Called when the user clicks "Apply" on a code block that carries a `file_hint`. */
   onApplyCode?: (payload: { code: string; language: string; fileHint: string; blockIndex: number }) => void
   onCopyCode?: (code: string) => Promise<void> | void
@@ -224,24 +226,123 @@ export function CodeBlockView({ code, language, fileHint, blockIndex, onApplyCod
   )
 }
 
-/** Selection bar ("highlight-to-quote"): appears above the user's text selection inside the article. */
+export type SelectionFormat = 'bold' | 'italic' | 'code' | 'link' | 'quote'
+
+export interface SelectionFormatPayload {
+  format: SelectionFormat
+  /** The raw selected text (before wrapping). */
+  text: string
+  /** The markdown-wrapped result, ready to paste / replace with. */
+  markdown: string
+  headingId: string | null
+}
+
+/** Wraps selected text in the chosen Markdown inline syntax (pure; exported for tests). */
+export function formatSelectionMarkdown(format: SelectionFormat, text: string, href = ''): string {
+  const t = text.trim()
+  switch (format) {
+    case 'bold':
+      return `**${t}**`
+    case 'italic':
+      return `*${t}*`
+    case 'code':
+      return t.includes('`') ? `\`\`${t}\`\`` : `\`${t}\``
+    case 'link': {
+      const safe = /^(https?:|mailto:|\/|#)/i.test(href) ? href : 'https://'
+      return `[${t}](${safe})`
+    }
+    case 'quote':
+      return `> ${t}`
+  }
+}
+
+const FORMAT_META: Array<{ id: SelectionFormat; label: string; title: string }> = [
+  { id: 'bold', label: 'B', title: '加粗 **text**' },
+  { id: 'italic', label: 'I', title: '斜体 *text*' },
+  { id: 'code', label: '</>', title: '行内代码 `text`' },
+  { id: 'link', label: '🔗', title: '链接 [text](url)' },
+]
+
+/** Selection bar ("highlight-to-quote" + Markdown formatting): appears above the user's text selection inside the article. */
 export function SelectionQuoteBar({
   rect,
   onQuote,
   onDismiss,
+  text,
+  onFormat,
 }: {
   rect: { top: number; left: number; width: number }
   onQuote: () => void
   onDismiss: () => void
+  /** Selected text; when provided the Markdown formatting actions (B / I / </> / 🔗) are shown. */
+  text?: string
+  onFormat?: (format: SelectionFormat, markdown: string, href?: string) => void
 }) {
+  const [linkHref, setLinkHref] = useState<string | null>(null)
+  const doFormat = (f: SelectionFormat) => {
+    if (!onFormat || text === undefined) return
+    if (f === 'link') {
+      // Two-step: first click reveals the URL input; second confirms.
+      if (linkHref === null) {
+        setLinkHref('')
+        return
+      }
+      onFormat('link', formatSelectionMarkdown('link', text, linkHref), linkHref)
+      setLinkHref(null)
+      return
+    }
+    onFormat(f, formatSelectionMarkdown(f, text))
+  }
   return (
     <div
       role="toolbar"
       aria-label="选中操作"
       data-testid="selection-quote-bar"
-      className="absolute z-20 flex -translate-y-full items-center gap-1 rounded-md border border-hairline bg-card px-1 py-1 shadow-hud-float"
+      className="absolute z-20 flex -translate-y-full items-center gap-0.5 rounded-md border border-hairline bg-card px-1 py-1 shadow-hud-float"
       style={{ top: rect.top - 6, left: rect.left + rect.width / 2, transform: 'translate(-50%, -100%)' }}
+      onMouseDown={(e) => e.preventDefault() /* keep the DOM selection while clicking the bar */}
     >
+      {onFormat && text !== undefined ? (
+        <>
+          {FORMAT_META.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              data-testid={`selection-format-${f.id}`}
+              aria-pressed={f.id === 'link' && linkHref !== null}
+              title={f.title}
+              onClick={() => doFormat(f.id)}
+              className={`inline-flex h-7 min-w-7 items-center justify-center rounded-sm px-1.5 text-xs font-medium text-foreground hover:bg-control-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+                f.id === 'bold' ? 'font-bold' : f.id === 'italic' ? 'italic' : f.id === 'code' ? 'font-mono' : ''
+              } ${f.id === 'link' && linkHref !== null ? 'bg-selected text-brand' : ''}`}
+            >
+              {f.id === 'link' ? <Link2 className="h-3.5 w-3.5" aria-hidden="true" /> : f.label}
+            </button>
+          ))}
+          {linkHref !== null ? (
+            <input
+              type="url"
+              data-testid="selection-link-href"
+              autoFocus
+              value={linkHref}
+              onChange={(e) => setLinkHref(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault()
+                  doFormat('link')
+                } else if (e.key === 'Escape') {
+                  e.preventDefault()
+                  setLinkHref(null)
+                }
+              }}
+              placeholder="https://…"
+              aria-label="链接地址"
+              className="h-7 w-36 rounded-sm border border-hairline bg-surface-sunken px-1.5 text-[11px] text-foreground focus:outline-none"
+            />
+          ) : null}
+          <span className="mx-0.5 h-4 w-px bg-hairline" aria-hidden="true" />
+        </>
+      ) : null}
       <button
         type="button"
         data-testid="selection-quote-action"
@@ -267,6 +368,7 @@ export function RichReadMode({
   blocks,
   activeHeadingId = null,
   onQuoteSelection,
+  onFormatSelection,
   onApplyCode,
   onCopyCode,
   className = '',
@@ -324,6 +426,15 @@ export function RichReadMode({
     setSelection(null)
   }, [selection, onQuoteSelection])
 
+  const handleFormat = useCallback(
+    (format: SelectionFormat, markdown: string, href?: string) => {
+      if (!selection) return
+      onFormatSelection?.({ format, text: selection.text, markdown, headingId: selection.headingId, ...(href !== undefined ? { href } : {}) })
+      setSelection(null)
+    },
+    [selection, onFormatSelection],
+  )
+
   return (
     <article
       ref={articleRef}
@@ -331,7 +442,15 @@ export function RichReadMode({
       onMouseUp={handleMouseUp}
       className={`relative max-w-none px-5 py-4 text-[14px] text-foreground lg:px-8 ${className}`}
     >
-      {selection ? <SelectionQuoteBar rect={selection.rect} onQuote={handleQuote} onDismiss={dismiss} /> : null}
+      {selection ? (
+        <SelectionQuoteBar
+          rect={selection.rect}
+          text={selection.text}
+          onQuote={handleQuote}
+          onDismiss={dismiss}
+          onFormat={onFormatSelection ? handleFormat : undefined}
+        />
+      ) : null}
       {blocks.length === 0 ? (
         <p className="py-10 text-center text-sm text-muted-foreground">文档为空</p>
       ) : (

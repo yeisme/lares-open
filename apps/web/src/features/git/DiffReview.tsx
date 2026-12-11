@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { GitBranchItem, GitHunkPatch, GitMergeTreePreview } from '@pa/contracts'
-import { AlertTriangle, CheckCircle2, GitMerge, Minus, Plus } from 'lucide-react'
+import { AlertTriangle, Check, CheckCircle2, ClipboardCopy, GitMerge, Minus, Plus } from 'lucide-react'
 
 export interface DiffReviewProps {
   filePath: string | null
@@ -15,6 +15,8 @@ export interface DiffReviewProps {
   onStageHunk: (path: string, hunkId: string) => void
   onUnstageHunk: (path: string, hunkId: string) => void
   onRunMergeTree: (baseRef: string, headRef: string) => void
+  /** Receives the unified-diff text of a hunk when the user clicks "Copy Patch". */
+  onCopyPatch?: (patch: string, hunk: GitHunkPatch) => void
 }
 
 export function DiffReview({
@@ -30,10 +32,26 @@ export function DiffReview({
   onStageHunk,
   onUnstageHunk,
   onRunMergeTree,
+  onCopyPatch,
 }: DiffReviewProps) {
   const localBranches = branches.filter((b) => !b.is_remote)
   const [baseRef, setBaseRef] = useState('main')
   const [headRef, setHeadRef] = useState(currentBranch || 'HEAD')
+  const [copiedHunk, setCopiedHunk] = useState<string | null>(null)
+
+  /** Serialises a hunk to a unified-diff patch (header + body) so it can be pasted into `git apply`. */
+  const copyPatch = async (hunk: GitHunkPatch) => {
+    const header = `--- a/${filePath}\n+++ b/${filePath}\n`
+    const text = header + (hunk.patch_text || [hunk.header, ...hunk.lines.map((l) => `${l.kind === 'add' ? '+' : l.kind === 'del' ? '-' : ' '}${l.text}`)].join('\n')) + '\n'
+    try {
+      if (typeof navigator !== 'undefined' && navigator.clipboard) await navigator.clipboard.writeText(text)
+    } catch {
+      /* clipboard unavailable */
+    }
+    setCopiedHunk(hunk.hunk_id)
+    window.setTimeout(() => setCopiedHunk((c) => (c === hunk.hunk_id ? null : c)), 1400)
+    onCopyPatch?.(text, hunk)
+  }
 
   const handleRunMergeTree = (e: React.FormEvent) => {
     e.preventDefault()
@@ -156,7 +174,18 @@ export function DiffReview({
                     <span>{hunk.header}</span>
                     <span className="text-muted-foreground">#{hunk.hunk_id}</span>
                   </div>
-                  {staged ? (
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      data-testid={`git-copy-hunk-${hunk.hunk_id}`}
+                      onClick={() => void copyPatch(hunk)}
+                      title="复制为 unified diff（可直接 git apply）"
+                      className="inline-flex h-6 items-center gap-1 rounded-md border border-hairline bg-control px-2 text-[11px] font-medium text-foreground hover:bg-control-hover"
+                    >
+                      {copiedHunk === hunk.hunk_id ? <Check className="h-3 w-3 text-success" aria-hidden="true" /> : <ClipboardCopy className="h-3 w-3" aria-hidden="true" />}
+                      <span>{copiedHunk === hunk.hunk_id ? '已复制' : 'Copy Patch'}</span>
+                    </button>
+                    {staged ? (
                     <button
                       type="button"
                       data-testid={`git-unstage-hunk-${hunk.hunk_id}`}
@@ -179,6 +208,7 @@ export function DiffReview({
                       <span>Stage Hunk</span>
                     </button>
                   )}
+                  </div>
                 </div>
 
                 <pre className="m-0 overflow-x-auto py-1 font-mono text-xs leading-5">

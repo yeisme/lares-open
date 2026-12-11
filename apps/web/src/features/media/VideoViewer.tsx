@@ -23,6 +23,7 @@ import {
   formatTimestamp,
   nearestFrameTime,
   stepOneFrame,
+  type CutDecision,
 } from './media-utils'
 
 export interface VideoViewerProps {
@@ -71,6 +72,7 @@ export function VideoViewer({
   const [grabbed, setGrabbed] = useState<GrabbedFrame | null>(null)
   const [segments, setSegments] = useState<VideoCutSegment[]>(initialSegments)
   const [activeSegId, setActiveSegId] = useState<string | null>(null)
+  const [decisionFilter, setDecisionFilter] = useState<CutDecision | null>(null)
 
   const controlled = onSegmentsChange !== undefined
   const commitSegments = useCallback(
@@ -279,14 +281,37 @@ export function VideoViewer({
 
   const frameLabel = `${currentFrameIndex(time, fps)}f`
 
+  const countByDecision = (d: CutDecision) => segments.filter((s) => s.decision === d).length
+  const visibleSegments = decisionFilter ? segments.filter((s) => s.decision === decisionFilter) : segments
+
+  // Clickable legend: filters the timeline + inspector to one Gemini Decision zone.
   const zoneLegend: ReactNode = (
-    <div className="flex items-center gap-3 text-[11px]">
-      {(Object.keys(CUT_DECISION_META) as Array<keyof typeof CUT_DECISION_META>).map((k) => (
-        <span key={k} className="inline-flex items-center gap-1.5">
-          <span className="inline-block h-2 w-4 rounded-sm" style={{ background: CUT_DECISION_META[k].bar }} aria-hidden="true" />
-          <span className={`font-medium ${CUT_DECISION_META[k].tone}`}>{CUT_DECISION_META[k].label}</span>
-        </span>
-      ))}
+    <div data-testid="video-decision-filter" role="group" aria-label="按剪辑决策筛选" className="flex items-center gap-1">
+      {(Object.keys(CUT_DECISION_META) as Array<keyof typeof CUT_DECISION_META>).map((k) => {
+        const active = decisionFilter === k
+        const n = countByDecision(k)
+        return (
+          <button
+            key={k}
+            type="button"
+            data-testid={`video-filter-${k}`}
+            aria-pressed={active}
+            onClick={() => setDecisionFilter((cur) => (cur === k ? null : k))}
+            className={`inline-flex h-6 items-center gap-1.5 rounded-md border px-2 text-[11px] transition-colors ${
+              active ? 'border-brand bg-brand-soft text-brand' : 'border-hairline bg-control text-muted-foreground hover:bg-control-hover hover:text-foreground'
+            }`}
+          >
+            <span className="inline-block h-2 w-4 rounded-sm" style={{ background: CUT_DECISION_META[k].bar }} aria-hidden="true" />
+            <span className={`font-medium ${active ? '' : CUT_DECISION_META[k].tone}`}>{CUT_DECISION_META[k].label}</span>
+            <span className="font-mono tabular-nums" data-testid={`video-filter-count-${k}`}>{n}</span>
+          </button>
+        )
+      })}
+      {decisionFilter ? (
+        <button type="button" data-testid="video-filter-clear" onClick={() => setDecisionFilter(null)} className="ml-1 text-[11px] text-muted-foreground hover:text-foreground">
+          清除筛选
+        </button>
+      ) : null}
     </div>
   )
 
@@ -443,26 +468,29 @@ export function VideoViewer({
               </g>
             )
           })}
-          {/* segments */}
+          {/* segments (filtered-out decisions are dimmed but still visible for context) */}
           {segments.map((s) => {
             const x = toX(s.start_sec)
             const w = Math.max(2, toX(s.end_sec) - x)
             const meta = CUT_DECISION_META[s.decision]
             const isActive = s.id === activeSegId
+            const dimmed = decisionFilter !== null && s.decision !== decisionFilter
             return (
               <g
                 key={s.id}
                 data-testid={`video-segment-${s.id}`}
                 data-decision={s.decision}
                 data-confidence={s.confidence}
+                data-filtered={dimmed || undefined}
                 onPointerDown={(e) => {
                   e.stopPropagation()
+                  if (dimmed) return
                   setActiveSegId(s.id)
                   seekTo(s.start_sec)
                 }}
-                style={{ cursor: 'pointer' }}
+                style={{ cursor: dimmed ? 'not-allowed' : 'pointer' }}
               >
-                <rect x={x} y={24} width={w} height={24} rx={3} fill={meta.bar} fillOpacity={isActive ? 0.9 : 0.55} stroke={isActive ? 'var(--bg-foreground)' : 'transparent'} strokeWidth={isActive ? 1.5 : 0} />
+                <rect x={x} y={24} width={w} height={24} rx={3} fill={meta.bar} fillOpacity={dimmed ? 0.12 : isActive ? 0.9 : 0.55} stroke={isActive ? 'var(--bg-foreground)' : 'transparent'} strokeWidth={isActive ? 1.5 : 0} />
                 {w > 42 ? (
                   <text x={x + 4} y={33} fontSize={9} fontFamily="ui-monospace, Menlo, monospace" fill="var(--bg-primary-foreground)" fillOpacity={0.95}>
                     {s.label}
@@ -540,6 +568,37 @@ export function VideoViewer({
             <button type="button" data-testid="video-remove-segment" aria-label="删除片段" onClick={() => removeSegment(active.id)} className="ml-auto h-6 rounded-sm px-2 text-[11px] text-muted-foreground hover:bg-control-hover hover:text-destructive">
               删除
             </button>
+          </div>
+        ) : null}
+
+        {/* Filtered segment chips (one per visible segment; click to seek + inspect) */}
+        {segments.length > 0 ? (
+          <div data-testid="video-segment-list" data-filter={decisionFilter ?? undefined} className="mt-1 flex flex-wrap items-center gap-1">
+            <span className="mr-1 text-[11px] text-muted-foreground">
+              片段 <span className="font-mono">{visibleSegments.length}/{segments.length}</span>
+            </span>
+            {visibleSegments.map((s) => {
+              const meta = CUT_DECISION_META[s.decision]
+              const isActive = s.id === activeSegId
+              return (
+                <button
+                  key={s.id}
+                  type="button"
+                  data-testid={`video-segment-chip-${s.id}`}
+                  aria-pressed={isActive}
+                  onClick={() => {
+                    setActiveSegId(s.id)
+                    seekTo(s.start_sec)
+                  }}
+                  className={`inline-flex h-6 items-center gap-1.5 rounded-md border px-2 text-[11px] ${isActive ? 'border-brand bg-selected text-brand' : 'border-hairline bg-control text-foreground hover:bg-control-hover'}`}
+                >
+                  <span className="inline-block h-2 w-3 rounded-sm" style={{ background: meta.bar }} aria-hidden="true" />
+                  <span>{s.label}</span>
+                  <span className={`font-mono tabular-nums ${isActive ? '' : meta.tone}`}>{Math.round(s.confidence * 100)}%</span>
+                </button>
+              )
+            })}
+            {visibleSegments.length === 0 ? <span className="text-[11px] text-muted-foreground">该决策下无片段</span> : null}
           </div>
         ) : null}
       </div>

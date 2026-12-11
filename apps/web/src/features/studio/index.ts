@@ -5,8 +5,10 @@ export type {
   StudioMode,
   MtimeConflictState,
 } from './RichDocumentStudio'
-export { RichReadMode, CodeBlockView, SelectionQuoteBar, CALLOUT_META } from './RichReadMode'
-export type { RichReadModeProps, CodeBlockViewProps } from './RichReadMode'
+export { RichReadMode, CodeBlockView, SelectionQuoteBar, CALLOUT_META, formatSelectionMarkdown } from './RichReadMode'
+export type { RichReadModeProps, CodeBlockViewProps, SelectionFormat, SelectionFormatPayload } from './RichReadMode'
+export { STUDIO_MOCK_DOC, STUDIO_MOCK_DOC_PATH, countWords, readingTimeMinutes, documentStats, formatReadingTime, downloadMarkdown } from './studio-mock-data'
+export type { DocumentStats } from './studio-mock-data'
 export { RichBlockEditor, BLOCK_TYPE_META, MERMAID_TEMPLATES } from './RichBlockEditor'
 export type { RichBlockEditorProps } from './RichBlockEditor'
 export { MarkdownSourceMode } from './MarkdownSourceMode'
