@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   GitBranchItemSchema,
   GitChangesSnapshotSchema,
@@ -83,7 +83,10 @@ export function GitWorkbench({
 }: GitWorkbenchProps) {
   // `?mode=mock` → fixture-backed transport. Only when the caller did NOT inject a fetch (tests).
   const isMock = mockMode ?? (fetchProp === undefined && isExplicitMockMode())
-  const fetchImpl = fetchProp ?? (isMock ? createGitMockFetch() : undefined)
+  const fetchImpl = useMemo(
+    () => fetchProp ?? (isMock ? createGitMockFetch() : undefined),
+    [fetchProp, isMock],
+  )
   const [section, setSection] = useState<GitSectionTab>(initialSection)
   const [historySubTab, setHistorySubTab] = useState<GitHistorySubTab>(initialHistorySubTab)
 

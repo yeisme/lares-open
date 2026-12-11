@@ -125,7 +125,10 @@ export function IdeWorkbench({
 }: IdeWorkbenchProps) {
   // `?mode=mock` → fixture-backed transport. Only when the caller did NOT inject a fetch (tests).
   const isMock = mockMode ?? (fetchProp === undefined && isExplicitMockMode())
-  const fetchImpl = fetchProp ?? (isMock ? createIdeMockFetch() : undefined)
+  const fetchImpl = useMemo(
+    () => fetchProp ?? (isMock ? createIdeMockFetch() : undefined),
+    [fetchProp, isMock],
+  )
 
   const [treeEntries, setTreeEntries] = useState<IdeTreeEntry[]>([])
   const [treeLoading, setTreeLoading] = useState(true)
