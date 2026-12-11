@@ -1,4 +1,4 @@
-FROM node:22-bookworm-slim AS node
+FROM node:25-bookworm-slim AS node
 
 FROM --platform=$BUILDPLATFORM golang:1.27-bookworm AS node-builder
 ARG TARGETOS=linux
