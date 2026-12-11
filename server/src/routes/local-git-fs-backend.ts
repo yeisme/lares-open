@@ -22,10 +22,45 @@ import type {
   GitStashEntry,
 } from '../../../packages/contracts/src/git-management.js'
 import type { QuickOpenEntry, SymbolOutlineNode, WorkspaceSearchHit } from '../../../packages/contracts/src/ide-workbench.js'
+import type { MediaCategory } from '../../../packages/contracts/src/richtext-and-media.js'
 
 export type IdeTreeEntry = { name: string; path: string; kind: 'directory' | 'file'; size_bytes?: number; children?: IdeTreeEntry[]; is_sensitive_env?: boolean }
 export type IdeFileRead = { schema: 'lares.ide_file.v1'; path: string; resolved_path?: string; content: string; language: string; size: number; mtime_ms: number; is_sensitive_env: boolean }
 export type IdeFileDiff = { schema: 'lares.ide_diff.v1'; path: string; staged: boolean; hunks: GitHunkPatch[]; patch_text: string; truncated: boolean }
+export type StudioHeading = { level: number; text: string; line: number }
+export type StudioDocument = { path: string; raw_markdown: string; mtime_ms: number; headings: StudioHeading[] }
+export type MediaListItem = { path: string; name: string; category: MediaCategory | 'other'; size_bytes: number; mtime_ms: number }
+
+const MEDIA_CATEGORY_BY_EXT: Record<string, MediaCategory | 'other'> = {
+  png: 'image', jpg: 'image', jpeg: 'image', gif: 'image', webp: 'image', bmp: 'image', ico: 'image', avif: 'image', heic: 'image', tif: 'image', tiff: 'image',
+  mp4: 'video', mov: 'video', webm: 'video', avi: 'video', mkv: 'video', m4v: 'video',
+  mp3: 'audio', wav: 'audio', ogg: 'audio', flac: 'audio', m4a: 'audio', aac: 'audio', opus: 'audio',
+  pdf: 'pdf',
+  csv: 'table', tsv: 'table', xlsx: 'table', xls: 'table', parquet: 'table',
+  svg: 'svg',
+  html: 'html', htm: 'html',
+  glb: 'model3d', gltf: 'model3d', obj: 'model3d', fbx: 'model3d', stl: 'model3d', usdz: 'model3d',
+}
+/** Media workbench category for a file name: the 6 top-level kinds, `html`/`model3d`, else `other`. */
+export const mediaCategoryOf = (name: string): MediaCategory | 'other' => {
+  const lower = name.toLowerCase()
+  const ext = lower.includes('.') ? lower.slice(lower.lastIndexOf('.') + 1) : ''
+  return MEDIA_CATEGORY_BY_EXT[ext] ?? 'other'
+}
+
+/** ATX headings (`#`..`######`) outside fenced code blocks; the line number is 1-based. */
+export const studioHeadings = (markdown: string): StudioHeading[] => {
+  const out: StudioHeading[] = []
+  let fence: string | undefined
+  markdown.split(/\r?\n/).forEach((line, i) => {
+    const m = /^\s{0,3}(`{3,}|~{3,})/.exec(line)
+    if (m) { if (!fence) fence = m[1][0]; else if (m[1][0] === fence) fence = undefined; return }
+    if (fence) return
+    const h = /^ {0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line)
+    if (h) out.push({ level: h[1].length, text: h[2], line: i + 1 })
+  })
+  return out
+}
 
 /** Display label for a workspace root: its basename only, never an arbitrary system path. */
 export const rootLabel = (abs: string): string => abs.replace(/\\/g, '/').replace(/\/+$/, '').split('/').pop() || abs
@@ -53,7 +88,7 @@ export const languageOf = (rel: string): string => {
 export type GitRun = { ok: boolean; code: number; stdout: string; stderr: string }
 
 export class GitBackendError extends Error {
-  constructor(public readonly code: 'invalid_argument' | 'not_found' | 'forbidden' | 'busy' | 'destructive_confirmation_required' | 'internal', message: string, public readonly stderr?: string) {
+  constructor(public readonly code: 'invalid_argument' | 'not_found' | 'forbidden' | 'busy' | 'destructive_confirmation_required' | 'mtime_conflict' | 'internal', message: string, public readonly stderr?: string) {
     super(message)
     this.name = 'GitBackendError'
   }
@@ -653,6 +688,70 @@ export class LocalGitFsBackend {
     writeFileSync(tmp, content, { mode: 0o600 })
     renameSync(tmp, abs)
     return { saved: true, path: rel.startsWith('..') ? abs : rel, mtime_ms: Math.trunc(statSync(abs).mtimeMs) }
+  }
+
+  /**
+   * Studio Markdown document read (`GET /mira/studio/document`). Same ResolveSafe chain as `readFile`
+   * (null bytes, `..`, hard-denied system paths, symlink escape, sensitive files) restricted to
+   * `.md`/`.mdx`, plus an ATX heading outline that ignores headings inside fenced code blocks.
+   */
+  readStudioDocument(root: string, path: string): StudioDocument {
+    const f = this.readFile(root, path)
+    if (!/\.(md|mdx)$/i.test(f.path)) throw new GitBackendError('invalid_argument', 'studio documents must be .md or .mdx files')
+    return { path: f.path, raw_markdown: f.content, mtime_ms: f.mtime_ms, headings: studioHeadings(f.content) }
+  }
+
+  /**
+   * Studio Markdown document write (`POST /mira/studio/document`) with a STRICT optimistic lock:
+   * `expected_mtime_ms` is mandatory and must equal the file's current mtime, otherwise the write is
+   * refused with `mtime_conflict` (409) so a stale editor never silently overwrites a newer save.
+   * Only existing documents inside `root` are writable; nothing is created through this route.
+   */
+  saveStudioDocument(root: string, path: string, content: string, expectedMtimeMs: number): { path: string; mtime_ms: number } {
+    if (content.includes('\0')) throw new GitBackendError('invalid_argument', 'content contains a null byte')
+    if (!Number.isInteger(expectedMtimeMs) || expectedMtimeMs < 0) throw new GitBackendError('invalid_argument', 'expected_mtime_ms must be a non-negative integer')
+    const dir = this.resolveRepo(root)
+    const rel = safeRel(path)
+    const abs = resolve(dir, rel)
+    if (isHardDeniedAbs(abs)) throw new GitBackendError('forbidden', 'path is not accessible')
+    // Re-read through the full safety chain (symlink escape, sensitive files, binary, extension).
+    const current = this.readStudioDocument(root, rel)
+    if (current.mtime_ms !== expectedMtimeMs) throw new GitBackendError('mtime_conflict', `document changed on disk (mtime ${current.mtime_ms}); reload before saving`)
+    const base = abs.split('/').pop()!
+    const tmp = join(dirname(abs), `.${base}.lares-${process.pid}-${Date.now()}`)
+    writeFileSync(tmp, content, { mode: 0o600 })
+    renameSync(tmp, abs)
+    return { path: current.path, mtime_ms: Math.trunc(statSync(abs).mtimeMs) }
+  }
+
+  /** Workspace media inventory for the Media workbench; file NAMES and sizes only, contents are never read. */
+  listMedia(root: string): { schema: 'lares.media_list.v1'; root: string; items: MediaListItem[]; counts: Record<MediaCategory | 'other', number>; truncated: boolean } {
+    const dir = this.resolveRepo(root)
+    const cap = { left: 5000 }, out = { truncated: false }
+    const items: MediaListItem[] = []
+    const walk = (d: string, rel: string): void => {
+      let names: string[]
+      try { names = readdirSync(d) } catch { return }
+      for (const name of names) {
+        if (cap.left <= 0) { out.truncated = true; return }
+        if (LocalGitFsBackend.TREE_SKIP.has(name)) continue
+        const abs = join(d, name)
+        const relPath = rel ? `${rel}/${name}` : name
+        let st
+        try { st = statSync(abs) } catch { continue } // broken symlink / unreadable
+        if (st.isDirectory()) { walk(abs, relPath); continue }
+        if (!st.isFile()) continue
+        cap.left--
+        const category = mediaCategoryOf(name)
+        if (isSensitiveRel(relPath) || isOwnerEnvRel(relPath)) continue
+        items.push({ path: relPath, name, category, size_bytes: st.size, mtime_ms: Math.trunc(st.mtimeMs) })
+      }
+    }
+    walk(dir, '')
+    const counts = { image: 0, video: 0, audio: 0, pdf: 0, table: 0, svg: 0, html: 0, model3d: 0, other: 0 }
+    for (const it of items) counts[it.category]++
+    items.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0))
+    return { schema: 'lares.media_list.v1', root: rootLabel(dir), items, counts, truncated: out.truncated }
   }
 
   /** Reads `~/.ssh/config` (or a project `.env*`) for the owner; hard-denied and other secrets are refused. */
