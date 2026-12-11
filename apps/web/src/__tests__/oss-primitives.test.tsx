@@ -131,7 +131,7 @@ function makeEvent(seq: number, type: string, payload: Record<string, unknown> =
 
 function optionIds(container: HTMLElement): string[] {
   return Array.from(container.querySelectorAll('[data-testid^="command-palette-option-"]')).map((el) =>
-    el.getAttribute('data-testid').replace('command-palette-option-', ''),
+    (el.getAttribute('data-testid') ?? '').replace('command-palette-option-', ''),
   )
 }
 
@@ -473,7 +473,7 @@ describe('DataTable: sort, filter, density, sticky header', () => {
     expect(getAllByTestId(/^data-table-row-/).length).toBe(3)
 
     rerender(
-      <DataTable ariaLabel="空" columns={RUN_COLUMNS} rows={[]} rowKey={(row) => row.id} filterable={false} />,
+      <DataTable<RunRow> ariaLabel="空" columns={RUN_COLUMNS} rows={[]} rowKey={(row) => row.id} filterable={false} />,
     )
     expect(getByTestId('data-table-empty').textContent).toBe('暂无数据')
   })
@@ -724,7 +724,9 @@ describe('Shell integration: global hotkeys, persistence, overlays', () => {
     const { getByTestId, queryByTestId } = renderShell()
     expect(queryByTestId('command-palette')).toBeNull()
 
-    fireEvent.click(getByTestId('command-palette-trigger')).focus?.()
+    const paletteTrigger = getByTestId('command-palette-trigger')
+    paletteTrigger.focus()
+    fireEvent.click(paletteTrigger)
     const input = getByTestId('command-palette-input') as HTMLInputElement
     expect(document.activeElement).toBe(input)
     const ids = optionIds(document.body)
@@ -923,7 +925,7 @@ describe('ContextDrawer: live tabs, event filter, copyable JSON', () => {
     fireEvent.click(getByTestId('drawer-event-copy-3'))
     await waitFor(() => expect(getByTestId('drawer-event-copy-3').textContent).toContain('已复制 JSON'))
     expect(writes[0]).toBe(JSON.stringify({ exit_code: 0 }, null, 2))
-    expect(getByTestId('copyable-code-chip').textContent).toContain('corr_3')
+    expect(within(getByTestId('drawer-event-3')).getByTestId('copyable-code-chip').textContent).toContain('corr_3')
 
     // Arrow keys move between tabs (roving tabindex).
     fireEvent.keyDown(getByTestId('drawer-tab-events'), { key: 'ArrowRight' })

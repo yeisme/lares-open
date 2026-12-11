@@ -25,6 +25,12 @@ const LazyIdeWorkbench = lazy(() => import('../features/ide').then((m) => ({ def
 const LazyGitWorkbench = lazy(() => import('../features/git').then((m) => ({ default: m.GitWorkbench })))
 const LazyRichDocumentStudio = lazy(() => import('../features/studio').then((m) => ({ default: m.RichDocumentStudio })))
 const LazyMediaWorkbench = lazy(() => import('../features/media').then((m) => ({ default: m.MediaWorkbench })))
+const LazyInboxWorkspace = lazy(() => import('../features/nav-pages').then((m) => ({ default: m.InboxWorkspace })))
+const LazyBotsWorkspace = lazy(() => import('../features/nav-pages').then((m) => ({ default: m.BotsWorkspace })))
+const LazyAgentsWorkspace = lazy(() => import('../features/nav-pages').then((m) => ({ default: m.AgentsWorkspace })))
+const LazyConnectorsWorkspace = lazy(() => import('../features/nav-pages').then((m) => ({ default: m.ConnectorsWorkspace })))
+const LazyAssetsWorkspace = lazy(() => import('../features/nav-pages').then((m) => ({ default: m.AssetsWorkspace })))
+const LazySystemWorkspace = lazy(() => import('../features/nav-pages').then((m) => ({ default: m.SystemWorkspace })))
 
 function WorkspaceLoading({ label }: { label: string }) {
   return (
@@ -146,6 +152,15 @@ export function StudioStage({ tier }: StudioStageProps) {
       ) : surface.kind === 'fleet' ? (
         <Suspense fallback={<WorkspaceLoading label="Herdr 节点" />}>
           {tier === 'mobile' ? <LazyMachinesWorkspace /> : <LazyHerdrWorkspace />}
+        </Suspense>
+      ) : surface.kind === 'nav' && (isExplicitMockMode() || bootstrap) ? (
+        <Suspense fallback={<WorkspaceLoading label={NAV_META[surface.nav].title} />}>
+          {surface.nav === 'inbox' ? <LazyInboxWorkspace /> : null}
+          {surface.nav === 'bots' ? <LazyBotsWorkspace /> : null}
+          {surface.nav === 'agents' ? <LazyAgentsWorkspace /> : null}
+          {surface.nav === 'connectors' ? <LazyConnectorsWorkspace /> : null}
+          {surface.nav === 'assets' ? <LazyAssetsWorkspace /> : null}
+          {surface.nav === 'system' ? <LazySystemWorkspace /> : null}
         </Suspense>
       ) : bootstrapLoading && !bootstrap ? (
         <section

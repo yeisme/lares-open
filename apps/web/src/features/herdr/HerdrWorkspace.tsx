@@ -33,6 +33,8 @@ export interface HerdrWorkspaceProps {
   loadXterm?: () => Promise<XtermModuleLike | null>
 }
 
+const EMPTY_SSH_HOSTS: readonly { alias: string; hostname?: string; user?: string }[] = []
+
 export function HerdrWorkspace({
   extraMachines = [],
   autoLoad = true,
@@ -41,7 +43,7 @@ export function HerdrWorkspace({
   onTerminalTeardown,
   loadXterm,
 }: HerdrWorkspaceProps) {
-  const bootstrapSshHosts = useAppState((s) => s.bootstrap?.ssh_hosts ?? [])
+  const bootstrapSshHosts = useAppState((s) => s.bootstrap?.ssh_hosts ?? EMPTY_SSH_HOSTS)
 
   const selectedMachineId = useHerdrState((s) => s.selectedMachineId)
   const workspaceFilter = useHerdrState((s) => s.workspaceFilter)
