@@ -45,7 +45,7 @@ jobs:
       # The bundle budget reads the freshly generated web dist.
       - run: bun run build:web 2>&1 | node scripts/redact-output.mjs
       - run: node scripts/check-bundle-budget.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: web-dist
           path: apps/web/dist/
@@ -185,7 +185,7 @@ jobs:
               tests/e2e/preview-origin-isolation.spec.ts \
               tests/e2e/bots-persona-market.spec.ts \
               --workers=1 --reporter=line --output="$RUNNER_TEMP/playwright" 2>&1 | node ../../scripts/redact-output.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: playwright-smoke-artifacts
