@@ -8,6 +8,9 @@
  *   GET  /git/changes | /graph | /branches | /stashes | /worktrees | /hunks | /merge-tree-info
  *   POST /git/stage | /unstage | /commit | /sync | /merge-tree | /branches | /stashes | /checkout | /worktrees
  *   GET  /ide/search | /quick-open | /outline     POST /ide/file-save
+ *   GET  /mira/studio/document                Markdown read + ATX heading outline (mtime is the lock token)
+ *   POST /mira/studio/document                strict expected_mtime_ms optimistic lock; 409 mtime_conflict
+ *   GET  /mira/media/list                     workspace media by category (image/video/audio/pdf/table/svg/html/model3d/other)
  *   POST /mira/btw | /subagents | /swarm/validate | /handoff | /rewind     GET /mira/subagents
  *   GET  /mira/devices/ssh-hosts            POST /mira/devices/wake | /mira/devices/remote-desktop
  *   GET  /mira/sessions                      live local Herdr agents, attention-sorted
@@ -29,6 +32,8 @@ import { GitDangerousActionConfirmSchema, GitWorktreeOverviewSchema, type GitDan
 import { InlineFileWriteRequestSchema, WorkspaceSearchQuerySchema } from '../../../packages/contracts/src/ide-workbench.js';
 import { BtwEphemeralRequestSchema, RemoteMachineWakeRequestSchema, type NativeAgentQuotaSnapshot } from '../../../packages/contracts/src/mira-orchestration.js';
 import { LocalGitFsBackend, GitBackendError, isOwnerEnvRel, languageOf, rootLabel } from './local-git-fs-backend.js';
+import type { StudioDocument } from './local-git-fs-backend.js';
+import { MediaCategorySchema } from '../../../packages/contracts/src/richtext-and-media.js';
 import type { WorktreeLease, CheckpointItem } from '../runtime/worktree.js';
 import { discoverSessions, readTranscript, replyToSession, HerdrAdapterError, isPaneId, defaultHerdrRunner, type HerdrRunner, type MiraReplyRequest } from '../fleet/herdr-live-adapter.js';
 import { projectNativeAgentQuota, quotaIntervalMs } from '../fleet/quota.js';
@@ -41,6 +46,8 @@ import { launchNativeSwarm, validateSwarmRuntime } from '../runtime/exclusive-sw
 import { packageHandoff, rewindToFork, redactHandoffSecrets, type HandoffSource } from '../runtime/handoff-and-rewind.js';
 
 const PREFIXES = ['/v1/', '/api/v1/'] as const
+/** Frozen contract categories plus the `other` bucket every uncategorised file falls into. */
+const MEDIA_CATEGORIES: readonly string[] = [...MediaCategorySchema.options, 'other']
 
 /** Strips a known API prefix; undefined when the path is not a Mira route. */
 function miraPath(pathname: string): string | undefined {
@@ -54,7 +61,8 @@ function miraPath(pathname: string): string | undefined {
 export const MIRA_ROUTE_PREFIXES = PREFIXES as readonly string[]
 
 const json = (data: unknown, status = 200, headers: Record<string, string> = {}) => Response.json(data, { status, headers: { 'cache-control': 'no-store', ...headers } })
-const bad = (m: string) => new ControlPlaneApiError(400, 'invalid_argument', m)
+/** 400 for malformed input; `fix_input` tells the caller the request (not the server) must change. */
+const bad = (m: string) => new ControlPlaneApiError(400, 'invalid_argument', m, false, 'fix_input')
 
 async function body(req: Request): Promise<Record<string, unknown>> {
   const v: unknown = await req.json().catch(() => ({}))
@@ -80,8 +88,15 @@ const int = (v: unknown, name: string, def: number): number => {
 function mapErr(e: unknown): ControlPlaneApiError {
   if (e instanceof ControlPlaneApiError) return e
   if (e instanceof GitBackendError) {
-    const status = e.code === 'not_found' ? 404 : e.code === 'forbidden' ? 403 : e.code === 'busy' ? 409 : e.code === 'destructive_confirmation_required' ? 409 : e.code === 'internal' ? 500 : 400
-    return new ControlPlaneApiError(status, e.code, e.message, false, 'inspect_status', undefined, e.stderr ? { stderr: e.stderr.slice(0, 500) } : undefined)
+    const status = e.code === 'not_found' ? 404 : e.code === 'forbidden' ? 403 : e.code === 'busy' || e.code === 'mtime_conflict' ? 409 : e.code === 'destructive_confirmation_required' ? 409 : e.code === 'internal' ? 500 : 400
+    const recovery = e.code === 'mtime_conflict' ? 'reload_document_then_resave'
+      : e.code === 'busy' ? 'refresh_then_retry'
+      : e.code === 'destructive_confirmation_required' ? 'pass_confirm_destructive_true'
+      : e.code === 'forbidden' ? 'choose_workspace_path'
+      : e.code === 'not_found' ? 'check_path_or_create_first'
+      : e.code === 'internal' ? 'inspect_status'
+      : 'fix_input'
+    return new ControlPlaneApiError(status, e.code, e.message, false, recovery, undefined, e.stderr ? { stderr: e.stderr.slice(0, 500) } : undefined)
   }
   if (e instanceof HerdrAdapterError) {
     const status = e.code === 'not_found' ? 404 : e.code === 'prompt_not_open' || e.code === 'agent_blocked' ? 409 : e.code === 'send_failed' ? 502 : e.code === 'internal' ? 503 : 400
@@ -90,19 +105,28 @@ function mapErr(e: unknown): ControlPlaneApiError {
   if ((e as { code?: string })?.code === 'SUBAGENT_DEPTH_EXCEEDED') return new ControlPlaneApiError(400, 'SUBAGENT_DEPTH_EXCEEDED', (e as Error).message, false, 'reduce_depth', undefined, { max_depth: MAX_SUBAGENT_DEPTH })
   if ((e as { code?: string })?.code === 'SUBAGENT_LIMIT_REACHED') return new ControlPlaneApiError(429, 'SUBAGENT_LIMIT_REACHED', (e as Error).message, true, 'wait_for_slot')
   if ((e as { code?: string })?.code === 'SUBAGENT_NOT_FOUND') return new ControlPlaneApiError(404, 'SUBAGENT_NOT_FOUND', (e as Error).message)
-  if ((e as { code?: string })?.code === 'SUBAGENT_STATE_INVALID') return new ControlPlaneApiError(409, 'SUBAGENT_STATE_INVALID', (e as Error).message)
+  if ((e as { code?: string })?.code === 'SUBAGENT_STATE_INVALID') return new ControlPlaneApiError(409, 'SUBAGENT_STATE_INVALID', (e as Error).message, false, 'refresh_subagent_then_retry', undefined, { state: (e as { state?: string }).state })
   const msg = (e as Error)?.message ?? String(e)
   if (/requires confirm_destructive/.test(msg)) return new ControlPlaneApiError(409, 'destructive_confirmation_required', msg, false, 'pass_confirm_destructive_true')
-  return new ControlPlaneApiError(400, 'invalid_argument', msg)
+  // Contract validation (zod) and other argument errors: tell the caller what to fix.
+  const issues = (e as { issues?: unknown[] })?.issues
+  return new ControlPlaneApiError(400, 'invalid_argument', msg, false, 'fix_input', undefined, Array.isArray(issues) ? { issues } : undefined)
+}
+
+/** Write guard that turns every failure into an actionable envelope (503 kill-switch already carries its own recovery). */
+function assertWrite(control: ControlPlane) {
+  try { control.assertWritable() } catch (e) {
+    if (e instanceof ControlPlaneApiError && e.status === 503) throw new ControlPlaneApiError(e.status, e.code, e.message, true, 'inspect_kill_switches_then_retry', e.correlation_id, e.details)
+    throw e
+  }
 }
 
 let backendInstance: LocalGitFsBackend | undefined
 const backend = () => (backendInstance ??= new LocalGitFsBackend())
 let managerInstance: SubagentManager | undefined
 const manager = () => (managerInstance ??= subagentManager())
-
-/** Owner + writable guard for every mutating route. */
-function assertWrite(control: ControlPlane) { control.assertWritable() }
+/** Workspace root: `root` (preferred) or `cwd` query parameter. */
+const rootOf = (url: URL): string => str(url.searchParams.get('root'), 'root', false) ?? str(url.searchParams.get('cwd'), 'cwd')
 
 export async function dispatchMiraRoutes(request: Request, url: URL, owner: string, control: ControlPlane, server?: unknown): Promise<Response | undefined> {
   const rest = miraPath(url.pathname)
@@ -148,6 +172,19 @@ export async function dispatchMiraRoutes(request: Request, url: URL, owner: stri
     if (m === 'GET' && rest === 'ide/tree') return json(b.tree(str(url.searchParams.get('root'), 'root', false) ?? str(url.searchParams.get('cwd'), 'cwd'), int(url.searchParams.get('depth'), 'depth', 3)))
     if (m === 'GET' && rest === 'ide/file') return json(b.readFile(str(url.searchParams.get('root'), 'root', false) ?? str(url.searchParams.get('cwd'), 'cwd'), str(url.searchParams.get('path'), 'path')))
     if (m === 'GET' && rest === 'ide/diff') return json(b.fileDiff(str(url.searchParams.get('path'), 'path'), bool(url.searchParams.get('staged')), str(url.searchParams.get('cwd'), 'cwd', false) ?? str(url.searchParams.get('root'), 'root', false)))
+
+    // -------------------------------------------------------------- studio / media (read)
+    if (m === 'GET' && rest === 'mira/studio/document') {
+      const doc: StudioDocument = b.readStudioDocument(rootOf(url), str(url.searchParams.get('path'), 'path'))
+      return json({ schema: 'lares.studio_document.v1', ...doc }, 200, { 'cache-control': 'no-store' })
+    }
+    if (m === 'GET' && rest === 'mira/media/list') {
+      const category = str(url.searchParams.get('category'), 'category', false)
+      if (category && !MEDIA_CATEGORIES.includes(category)) throw bad(`category must be one of ${MEDIA_CATEGORIES.join(', ')}.`)
+      const all = b.listMedia(rootOf(url))
+      const items = category ? all.items.filter((it) => it.category === category) : all.items
+      return json({ ...all, items }, 200, { 'cache-control': 'no-store' })
+    }
 
     // ------------------------------------------------------------------ mira (read)
     if (m === 'GET' && rest === 'mira/subagents') {
@@ -272,6 +309,18 @@ export async function dispatchMiraRoutes(request: Request, url: URL, owner: stri
       return json({ schema: 'lares.inline_file_write.v1', ...r })
     }
 
+    // -------------------------------------------------------------- studio (write)
+    if (rest === 'mira/studio/document') {
+      assertWrite(control)
+      const raw = await body(request)
+      if (typeof raw.path !== 'string' || !raw.path) throw bad('path is required.')
+      if (typeof raw.raw_markdown !== 'string') throw bad('raw_markdown must be a string.')
+      // STRICT optimistic lock: the lock token is mandatory, unlike ide/file-save's optional hint.
+      if (raw.expected_mtime_ms === undefined || raw.expected_mtime_ms === null || !Number.isInteger(raw.expected_mtime_ms) || (raw.expected_mtime_ms as number) < 0) throw bad('expected_mtime_ms must be a non-negative integer (GET the document first).')
+      const r = b.saveStudioDocument(str(raw.root, 'root', false) ?? str(raw.cwd, 'cwd'), raw.path, raw.raw_markdown, raw.expected_mtime_ms as number)
+      return json({ schema: 'lares.studio_document_write.v1', saved: true, ...r }, 200, { 'cache-control': 'no-store' })
+    }
+
     // ------------------------------------------------------------------ mira (write)
     if (rest === 'mira/btw') {
       const raw = await body(request)
@@ -308,7 +357,10 @@ export async function dispatchMiraRoutes(request: Request, url: URL, owner: stri
       if (input.launch === true) {
         assertWrite(control)
         const res = launchNativeSwarm({ runtime, title: str(input.title, 'title', false) ?? 'Swarm', members: Array.isArray(input.members) ? (input.members as never[]) : [{ name: 'lead', model: str(input.model, 'model', false) ?? 'auto', workspace_mode: 'inherit' }] })
-        return res.ok ? json({ ...res, validation: validateSwarmRuntime(runtime) }, 201) : json(res, 409)
+        // A refused launch is a 409 verdict whose top-level shape is frozen; `recovery` is ADDED alongside
+        // the existing `error`/`alternative` fields (additive, never a reshaped contract) so every 409
+        // from these routes tells the caller what to do next.
+        return res.ok ? json({ ...res, validation: validateSwarmRuntime(runtime) }, 201) : json({ ...res, recovery: 'use_subagent_mode', correlation_id: `corr_${crypto.randomUUID().replaceAll('-', '')}` }, 409)
       }
       return json(validateSwarmRuntime(runtime))
     }

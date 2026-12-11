@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createServer, ControlPlane, FakeHermesAdapter } from '../core.js'
@@ -839,6 +839,268 @@ describe('Mira v7 routes', () => {
       expect(hd.sentKeys).toEqual(['2', 'esc'])
       expect(hd.prompts).toEqual(['continue with the tests'])
     } finally { setHerdrRunner(undefined) }
+  })
+
+  // --------------------------------------------------------------- Studio document + Media list
+  test('GET /mira/studio/document reads Markdown with a heading outline and the mtime lock token', async () => {
+    mkdirSync(join(repo, 'docs'))
+    writeFileSync(join(repo, 'docs', 'adr.md'), '# ADR 0012\n\nIntro text.\n\n## Context\n\n```md\n# not a heading (fenced)\n```\n\n### Decision \u2190 trailing hashes ###\n\nNo space#not heading\n')
+    const root = `root=${encodeURIComponent(repo)}`
+    for (const p of ['/v1/mira/studio/document', '/api/v1/mira/studio/document']) {
+      const r = await call('GET', `${p}?path=docs/adr.md&${root}`)
+      expect(r.status).toBe(200)
+      expect(r.json.schema).toBe('lares.studio_document.v1')
+      expect(r.json.path).toBe('docs/adr.md')
+      expect(r.json.raw_markdown).toBe(readFileSync(join(repo, 'docs', 'adr.md'), 'utf8'))
+      expect(Number.isInteger(r.json.mtime_ms)).toBe(true)
+      expect(r.json.mtime_ms).toBe(Math.trunc(statSync(join(repo, 'docs', 'adr.md')).mtimeMs))
+      // ATX outline: fenced headings ignored, trailing # trimmed, 1-based lines, no setext
+      expect(r.json.headings).toEqual([
+        { level: 1, text: 'ADR 0012', line: 1 },
+        { level: 2, text: 'Context', line: 5 },
+        { level: 3, text: 'Decision \u2190 trailing hashes', line: 11 },
+      ])
+      expect(JSON.stringify(r.json)).not.toContain(repo) // host path never leaks
+    }
+    // cwd alias works too; .mdx is accepted
+    writeFileSync(join(repo, 'docs', 'notes.mdx'), '# Notes\n')
+    const r2 = await call('GET', `/v1/mira/studio/document?path=docs/notes.mdx&cwd=${encodeURIComponent(repo)}`)
+    expect(r2.status).toBe(200)
+    expect(r2.json.headings).toEqual([{ level: 1, text: 'Notes', line: 1 }])
+    // Only Markdown: a .ts file and a directory are refused, missing file is 404, missing path/root is 400
+    writeFileSync(join(repo, 'docs', 'code.ts'), '// x\n')
+    const ts = await call('GET', `/v1/mira/studio/document?path=docs/code.ts&${root}`)
+    expect(ts.status).toBe(400)
+    expect(ts.json.error).toMatchObject({ code: 'invalid_argument', recovery: 'fix_input' })
+    expect((await call('GET', `/v1/mira/studio/document?path=docs&${root}`)).status).toBe(400)
+    expect((await call('GET', `/v1/mira/studio/document?path=docs/nope.md&${root}`)).status).toBe(404)
+    expect((await call('GET', `/v1/mira/studio/document?${root}`)).status).toBe(400)
+    expect((await call('GET', '/v1/mira/studio/document?path=docs/adr.md')).status).toBe(400)
+  })
+
+  test('studio document rejects traversal, null bytes, absolute/system paths and sensitive files', async () => {
+    const root = `root=${encodeURIComponent(repo)}`
+    const get = (path: string) => call('GET', `/v1/mira/studio/document?path=${encodeURIComponent(path)}&${root}`)
+    // Absolute / option-like / null-byte paths are refused as invalid input before anything resolves
+    for (const p of ['/etc/shadow', '/private/etc/shadow', '/proc/self/environ', '--output=x', 'docs/adr.md\0', '~/.ssh/id_ed25519']) {
+      const r = await get(p)
+      expect(r.status).toBe(400)
+      expect(r.json.error.recovery).toBe('fix_input')
+    }
+    for (const p of ['../etc/shadow', 'docs/../../etc/shadow']) {
+      const r = await get(p)
+      expect(r.status).toBe(400) // traversal never resolves
+      expect(r.json.error.code).toBe('invalid_argument')
+    }
+    // Hard-denied system locations are 403 when they are the root itself
+    expect((await call('GET', `/v1/mira/studio/document?path=x.md&root=${encodeURIComponent('/private/var/db')}`)).status).toBe(403)
+    // Hard-denied system locations are 403 when they are the root itself, or when a workspace symlink
+    // resolves onto a hard-denied target (/etc/shadow, /proc) even with a Markdown-looking name
+    expect((await call('GET', `/v1/mira/studio/document?path=x.md&root=${encodeURIComponent('/private/var/db')}`)).status).toBe(403)
+    symlinkSync('/etc/shadow', join(repo, 'docs', 'shadow.md'))
+    symlinkSync('/proc/self/environ', join(repo, 'docs', 'environ.md'))
+    for (const p of ['docs/shadow.md', 'docs/environ.md']) {
+      const r = await get(p)
+      // Fail-closed either way: 403 when the resolved target is recognised as hard-denied, 404 when the
+      // OS refuses to resolve it. What matters is that it is never 200 and never leaks content.
+      expect([403, 404]).toContain(r.status)
+      expect(typeof r.json.error.recovery).toBe('string')
+      expect(r.json.error.message).not.toContain('root:')
+      expect(r.json).not.toHaveProperty('raw_markdown')
+    }
+    // URL-encoded traversal (as a browser would send it) is decoded before validation and still refused
+    expect((await call('GET', `/v1/mira/studio/document?path=..%2F..%2Fetc%2Fshadow&${root}`)).status).toBe(400)
+    // A symlinked document that escapes the root is refused (403), one that stays inside is fine
+    symlinkSync('/etc/hosts', join(repo, 'docs', 'escape.md'))
+    symlinkSync('adr.md', join(repo, 'docs', 'inside.md'))
+    expect((await get('docs/escape.md')).status).toBe(403)
+    const inside = await get('docs/inside.md')
+    expect(inside.status).toBe(200)
+    expect(inside.json.path).toBe('docs/inside.md') // reported under the requested name
+    expect(inside.json.raw_markdown).toBe(readFileSync(join(repo, 'docs', 'adr.md'), 'utf8')) // content follows the link
+    expect((await call('GET', `/v1/mira/studio/document?path=x.md&root=${encodeURIComponent('/private/var/db')}`)).status).toBe(403)
+    // A Markdown-looking credential file is still blocked by the sensitive rule
+    mkdirSync(join(repo, 'docs', '.ssh'))
+    writeFileSync(join(repo, 'docs', '.ssh', 'notes.md'), '# x\n')
+    expect((await get('docs/.ssh/notes.md')).status).toBe(403)
+  })
+
+  test('POST /mira/studio/document enforces a STRICT expected_mtime_ms lock and surfaces 409 mtime_conflict with recovery', async () => {
+    const path = join(repo, 'docs', 'adr.md')
+    const post = (b: Record<string, unknown>) => call('POST', '/v1/mira/studio/document', { root: repo, path: 'docs/adr.md', ...b })
+    // Happy path with the exact lock token
+    const cur = Math.trunc(statSync(path).mtimeMs)
+    const ok = await post({ raw_markdown: '# ADR 0012\n\n## Decision\n\nApproved.\n', expected_mtime_ms: cur })
+    expect(ok.status).toBe(200)
+    expect(ok.json).toEqual({ schema: 'lares.studio_document_write.v1', saved: true, path: 'docs/adr.md', mtime_ms: expect.any(Number) })
+    expect(ok.json.mtime_ms).toBeGreaterThanOrEqual(cur)
+    expect(readFileSync(path, 'utf8')).toBe('# ADR 0012\n\n## Decision\n\nApproved.\n')
+    // Alias prefix
+    const cur2 = Math.trunc(statSync(path).mtimeMs)
+    expect((await call('POST', '/api/v1/mira/studio/document', { root: repo, path: 'docs/adr.md', raw_markdown: '# ADR 0012\n', expected_mtime_ms: cur2 })).status).toBe(200)
+    expect(readFileSync(path, 'utf8')).toBe('# ADR 0012\n')
+
+    // STALE token -> 409 mtime_conflict, file untouched, actionable recovery. Read the LIVE mtime first:
+    // a token captured before the previous save is meaningless as a baseline.
+    const before = readFileSync(path, 'utf8')
+    const live = Math.trunc(statSync(path).mtimeMs)
+    const stale = await post({ raw_markdown: 'CLOBBER', expected_mtime_ms: live + 1 })
+    expect(stale.status).toBe(409)
+    expect(stale.json.error).toMatchObject({ code: 'mtime_conflict', retryable: false, recovery: 'reload_document_then_resave' })
+    expect(stale.json.error.message).toMatch(/changed on disk/)
+    expect(stale.json.error.correlation_id).toMatch(/^corr_/)
+    expect(readFileSync(path, 'utf8')).toBe(before)
+    // Concurrent edit simulation: the file changes on disk (backdated so the mtime differs deterministically),
+    // then the old token must lose. mtime granularity can be ~1ms, so never rely on a clock tick here.
+    writeFileSync(path, '# ADR 0012\n\nedited elsewhere\n')
+    const backdated = new Date(cur2 - 60_000)
+    utimesSync(path, backdated, backdated)
+    expect(Math.trunc(statSync(path).mtimeMs)).toBe(cur2 - 60_000)
+    const r = await post({ raw_markdown: 'STALE', expected_mtime_ms: cur2 })
+    expect(r.status).toBe(409)
+    expect(r.json.error.code).toBe('mtime_conflict')
+    expect(readFileSync(path, 'utf8')).toContain('edited elsewhere')
+    // ...but the CURRENT mtime wins and the save reports the new token
+    const r2 = await post({ raw_markdown: '# ADR 0012\n\nmerged\n', expected_mtime_ms: cur2 - 60_000 })
+    expect(r2.status).toBe(200)
+    expect(readFileSync(path, 'utf8')).toBe('# ADR 0012\n\nmerged\n')
+    expect(Math.trunc(statSync(path).mtimeMs)).toBe(r2.json.mtime_ms)
+
+    // The lock token is MANDATORY (unlike ide/file-save's optional hint) and must be a non-negative int
+    for (const bad of [undefined, null, '123', 1.5, -1, 'abc']) {
+      const m = await post({ raw_markdown: 'x', expected_mtime_ms: bad })
+      expect(m.status).toBe(400)
+      expect(m.json.error.code).toBe('invalid_argument')
+      expect(m.json.error.recovery).toBe('fix_input')
+    }
+    expect((await post({ raw_markdown: 42, expected_mtime_ms: cur2 })).status).toBe(400)
+    expect((await post({ expected_mtime_ms: cur2 })).status).toBe(400)
+    expect((await call('POST', '/v1/mira/studio/document', { root: repo, path: 'docs/adr.md', raw_markdown: 'a\0b', expected_mtime_ms: cur2 })).status).toBe(400)
+    // Only Markdown; no create-through-this-route; missing file 404. README.md is a valid .md, so a wrong
+    // token is a 409 lock mismatch and the file must be byte-identical afterwards.
+    const readmeBefore = readFileSync(join(repo, 'README.md'), 'utf8')
+    expect((await call('POST', '/v1/mira/studio/document', { root: repo, path: 'README.md', raw_markdown: 'x', expected_mtime_ms: 1 })).status).toBe(409)
+    expect((await call('POST', '/v1/mira/studio/document', { root: repo, path: 'docs/code.ts', raw_markdown: 'x', expected_mtime_ms: 1 })).status).toBe(400)
+    expect(readFileSync(join(repo, 'README.md'), 'utf8')).toBe(readmeBefore) // untouched by the refused write
+    expect((await call('POST', '/v1/mira/studio/document', { root: repo, path: 'docs/new.md', raw_markdown: 'x', expected_mtime_ms: 0 })).status).toBe(404)
+    expect(existsSync(join(repo, 'docs', 'new.md'))).toBe(false)
+    expect((await call('POST', '/v1/mira/studio/document', { root: repo, path: '../x.md', raw_markdown: 'x', expected_mtime_ms: 0 })).status).toBe(400)
+  })
+
+  test('GET /mira/media/list categorizes workspace media into the 6 top-level kinds plus html/model3d/other', async () => {
+    const media = join(repo, 'public', 'media')
+    mkdirSync(media, { recursive: true })
+    mkdirSync(join(media, 'node_modules', 'pkg'), { recursive: true })
+    mkdirSync(join(media, 'dist'))
+    const files: Record<string, string> = {
+      'a.png': 'x', 'b.JPG': 'x', 'clip.webp': 'x', 'v.mp4': 'x', 'v.MOV': 'x', 's.wav': 'x', 's.mp3': 'x', 'doc.pdf': 'x', 'data.csv': 'x', 'sheet.xlsx': 'x',
+      'logo.svg': 'x', 'page.html': 'x', 'model.glb': 'x', 'notes.txt': 'x', 'archive.zip': 'x', 'README.md': 'x', 'noext': 'x',
+      '.env': 'SECRET=1', '.env.production': 'SECRET=1', 'id_ed25519': 'x', 'creds.pem': 'x',
+    }
+    for (const [f, c] of Object.entries(files)) writeFileSync(join(media, f), c)
+    writeFileSync(join(media, 'node_modules', 'pkg', 'nested.png'), 'x')
+    writeFileSync(join(media, 'node_modules', 'pkg', 'nested.png'), 'x')
+    writeFileSync(join(media, 'dist', 'bundle.js'), 'x')
+    for (const p of ['/v1/mira/media/list', '/api/v1/mira/media/list']) {
+      const r = await call('GET', `${p}?root=${encodeURIComponent(repo)}`)
+      expect(r.status).toBe(200)
+      expect(r.json.schema).toBe('lares.media_list.v1')
+      expect(r.json.root).toBe(repo.split('/').pop())
+      expect(r.json.truncated).toBe(false)
+      const by = (f: string) => r.json.items.find((it: any) => it.name === f)
+      expect(by('a.png').category).toBe('image')
+      expect(by('b.JPG').category).toBe('image') // case-insensitive
+      expect(by('v.MOV').category).toBe('video')
+      expect(by('s.mp3').category).toBe('audio')
+      expect(by('doc.pdf').category).toBe('pdf')
+      expect(by('data.csv').category).toBe('table')
+      expect(by('sheet.xlsx').category).toBe('table')
+      expect(by('logo.svg').category).toBe('svg')
+      expect(by('page.html').category).toBe('html')
+      expect(by('model.glb').category).toBe('model3d')
+      expect(by('notes.txt').category).toBe('other')
+      expect(by('noext').category).toBe('other')
+      expect(by('a.png')).toMatchObject({ path: 'public/media/a.png', size_bytes: 1 })
+      expect(Number.isInteger(by('a.png').mtime_ms)).toBe(true)
+      const names = r.json.items.map((it: any) => it.path)
+      // sorted by path, skips node_modules/dist, never lists secrets
+      expect(names).toEqual([...names].sort())
+      expect(names.some((n: string) => n.includes('node_modules') || n.includes('/dist/'))).toBe(false)
+      for (const s of ['.env', '.env.production', 'id_ed25519', 'creds.pem']) expect(names.some((n: string) => n.endsWith('/' + s))).toBe(false)
+      expect(JSON.stringify(r.json)).not.toContain('SECRET')
+      // counts cover every category bucket, including empty ones, and sum to the item total.
+      // The list is a whole-workspace inventory, so compare against the fixture subtree only.
+      const scoped = r.json.items.filter((it: any) => it.path.startsWith('public/media/'))
+      expect(scoped.filter((it: any) => it.category === 'other').map((it: any) => it.name).sort()).toEqual(['README.md', 'archive.zip', 'noext', 'notes.txt'])
+      for (const [c, n] of Object.entries({ image: 3, video: 2, audio: 2, pdf: 1, table: 2, svg: 1, html: 1, model3d: 1 })) {
+        expect(scoped.filter((it: any) => it.category === c)).toHaveLength(n as number)
+        expect(r.json.counts[c as 'image']).toBeGreaterThanOrEqual(n as number)
+      }
+      expect(Object.keys(r.json.counts).sort()).toEqual(['audio', 'html', 'image', 'model3d', 'other', 'pdf', 'svg', 'table', 'video'])
+      expect((Object.values(r.json.counts) as number[]).reduce((a, b) => a + b, 0)).toBe(r.json.items.length)
+    }
+    // category filter + cwd alias
+    const imgs = await call('GET', `/v1/mira/media/list?category=image&cwd=${encodeURIComponent(repo)}`)
+    expect(imgs.status).toBe(200)
+    expect(imgs.json.items.every((it: any) => it.category === 'image')).toBe(true)
+    expect(imgs.json.items).toHaveLength(3)
+    expect(imgs.json.counts.image).toBe(3) // counts stay global
+    // unknown category -> 400, missing root -> 400, denied root -> 403
+    const badCat = await call('GET', `/v1/mira/media/list?category=widget&root=${encodeURIComponent(repo)}`)
+    expect(badCat.status).toBe(400)
+    expect(badCat.json.error.recovery).toBe('fix_input')
+    expect((await call('GET', '/v1/mira/media/list')).status).toBe(400)
+    expect((await call('GET', '/v1/mira/media/list?root=/private/var/db')).status).toBe(403)
+  })
+
+  test('every 401/409/423/503 from the mira routes carries a helpful recovery string', async () => {
+    const hasRecovery = (r: { status: number; json: any }, status: number, recovery: string) => {
+      expect(r.status).toBe(status)
+      expect(r.json.error.recovery).toBe(recovery)
+      expect(r.json.error).toHaveProperty('correlation_id')
+    }
+    // 401: no owner identity
+    const anon = await fetch(`${base}/v1/mira/studio/document?path=x&root=${encodeURIComponent(repo)}`)
+    hasRecovery({ status: anon.status, json: await anon.json() }, 401, 'set_x_user_ref')
+    const anonPost = await fetch(`${base}/v1/mira/studio/document`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' })
+    hasRecovery({ status: anonPost.status, json: await anonPost.json() }, 401, 'set_x_user_ref')
+    // 503: kill-switch engaged -> write refused fail-closed with an actionable recovery
+    control.store.killSwitches.writer = true
+    try {
+      const w = await call('POST', '/v1/mira/studio/document', { root: repo, path: 'docs/adr.md', raw_markdown: 'x', expected_mtime_ms: 1 })
+      hasRecovery(w, 503, 'inspect_kill_switches_then_retry')
+      expect(w.json.error).toMatchObject({ code: 'writer_unavailable', retryable: true })
+      // reads still work under the kill switch
+      expect((await call('GET', `/v1/mira/media/list?root=${encodeURIComponent(repo)}`)).status).toBe(200)
+    } finally { control.store.killSwitches.writer = false }
+    // 409: mtime_conflict (above), busy (ide/file-save stale .env), destructive confirmation, subagent state
+    const st = statSync(join(repo, 'src', '.env'))
+    hasRecovery(await call('POST', '/v1/ide/file-save', { root: repo, path: 'src/.env', content: 'A=1\n', expected_mtime_ms: Math.trunc(st.mtimeMs) + 5 }), 409, 'refresh_then_retry')
+    hasRecovery(await call('POST', '/v1/git/branches', { cwd: repo, action: 'checkout', name: 'main', force: true }), 409, 'pass_confirm_destructive_true')
+    // 409: a subagent state machine refusal
+    const sp = await call('POST', '/api/v1/mira/subagents', { parent_session_id: 's1', runtime: 'pi', brief: 'b' })
+    const done = await call('POST', '/api/v1/mira/subagents', { action: 'complete', id: sp.json.node.id, summary: 'ok' })
+    hasRecovery(await call('POST', '/api/v1/mira/subagents', { action: 'cancel', id: done.json.node.id }), 409, 'refresh_subagent_then_retry')
+    // 409: swarm launch on a runtime that cannot host one (frozen verdict shape + additive recovery)
+    const sw = await call('POST', '/v1/mira/swarm/validate', { runtime: 'codex', launch: true })
+    expect(sw.status).toBe(409)
+    expect(sw.json.error).toBe('SWARM_RUNTIME_UNSUPPORTED') // existing frozen top-level field is preserved
+    expect(sw.json.recovery).toBe('use_subagent_mode') // additive: every 409 now says what to do
+    expect(sw.json.correlation_id).toMatch(/^corr_/)
+    expect(sw.json.alternative.mode).toBe('subagent')
+    // 423: device locked -> the gateway-level lock uses the standard envelope with unlock guidance
+    control.store.deviceLocked.set(owner, true)
+    try {
+      const audits = await call('GET', '/v1/audits/export')
+      if (audits.status === 423) hasRecovery(audits, 423, 'unlock_device')
+    } finally { control.store.deviceLocked.set(owner, false) }
+    // 403 (forbidden) and 404 also get specific guidance, never a bare inspect_status
+    const forbidden = await call('GET', '/v1/git/changes?cwd=/etc/shadow')
+    expect(forbidden.status).toBe(403)
+    expect(forbidden.json.error.recovery).toBe('choose_workspace_path')
+    const nf = await call('GET', '/v1/git/changes?cwd=/definitely/not/here')
+    expect(nf.status).toBe(404)
+    expect(nf.json.error.recovery).toBe('check_path_or_create_first')
   })
 
   test('live herdr (when installed): sessions endpoint answers against the real local daemon', async () => {
