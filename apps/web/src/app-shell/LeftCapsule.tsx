@@ -1,37 +1,20 @@
-import {
-  Bot,
-  Cpu,
-  FolderKanban,
-  Inbox,
-  Moon,
-  Plug,
-  Settings,
-  Sun,
-} from 'lucide-react'
-import { appStore, useAppState, type NavId } from '../app/app-store'
+import { Moon, Rows3, Rows4, Search, Sun } from 'lucide-react'
+import { appStore, useAppState } from '../app/app-store'
 import { navigateTo } from '../app/router'
 import { IconButton } from '../primitives'
+import { SHELL_NAV_SPECS, toggleShellDensity } from './shell-actions'
 
-interface NavSpec {
-  id: NavId
-  label: string
-  Icon: typeof Inbox
+export interface LeftCapsuleProps {
+  /** Opens the `⌘K` command palette; omit when the capsule is rendered outside the shell. */
+  onOpenCommandPalette?: () => void
 }
 
-const NAV_SPECS: readonly NavSpec[] = [
-  { id: 'inbox', label: '收件箱', Icon: Inbox },
-  { id: 'bots', label: 'Bots', Icon: Bot },
-  { id: 'agents', label: 'Agents', Icon: Cpu },
-  { id: 'connectors', label: '连接器', Icon: Plug },
-  { id: 'assets', label: '资产库', Icon: FolderKanban },
-  { id: 'system', label: '系统', Icon: Settings },
-]
-
-export function LeftCapsule() {
+export function LeftCapsule({ onOpenCommandPalette }: LeftCapsuleProps = {}) {
   const activeNav = useAppState((s) => s.activeNav)
   const surface = useAppState((s) => s.surface)
   const shellMode = useAppState((s) => s.shellMode)
   const theme = useAppState((s) => s.theme)
+  const density = useAppState((s) => s.density)
   const connectionState = useAppState((s) => s.connectionState)
 
   const dotClass =
@@ -56,10 +39,10 @@ export function LeftCapsule() {
     <nav
       data-testid="capsule-left"
       aria-label="主导航胶囊"
-      className="fixed top-0 left-4 z-40 flex h-10 max-w-[min(440px,calc(50vw-32px))] items-center gap-0.5 rounded-full border border-hairline bg-card/95 px-1.5 shadow-hud-float backdrop-blur-sm"
+      className="fixed top-0 left-4 z-40 flex h-10 max-w-[calc(50vw-32px)] items-center gap-0.5 rounded-full border border-hairline bg-card/95 px-1.5 shadow-shell-capsule backdrop-blur-shell-glass"
     >
       <div className="flex items-center gap-0.5">
-        {NAV_SPECS.map(({ id, label, Icon }) => {
+        {SHELL_NAV_SPECS.map(({ id, label, Icon }) => {
           const isActive = surface.kind === 'nav' && activeNav === id
           return (
             <IconButton
@@ -98,7 +81,7 @@ export function LeftCapsule() {
             appStore.setShellMode('bots')
             navigateTo({ kind: 'nav', nav: activeNav })
           }}
-          className={`h-6 rounded-full px-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+          className={`h-6 rounded-full px-2 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${
             shellMode === 'bots'
               ? 'bg-card text-foreground shadow-hud-control'
               : 'text-muted-foreground hover:text-foreground'
@@ -114,7 +97,7 @@ export function LeftCapsule() {
             appStore.setShellMode('herdr')
             navigateTo({ kind: 'tool', tool: appStore.getSnapshot().activeTool })
           }}
-          className={`h-6 rounded-full px-2 text-[11px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${
+          className={`h-6 rounded-full px-2 text-[11px] font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none ${
             shellMode === 'herdr'
               ? 'bg-selected text-brand shadow-hud-control'
               : 'text-muted-foreground hover:text-foreground'
@@ -145,9 +128,40 @@ export function LeftCapsule() {
       </button>
 
       <IconButton
+        data-testid="command-palette-trigger"
+        label="命令面板"
+        title="命令面板 ⌘K"
+        size="sm"
+        className="rounded-full"
+        aria-keyshortcuts="Meta+K"
+        onClick={() => onOpenCommandPalette?.()}
+      >
+        <Search className="h-3.5 w-3.5" aria-hidden="true" />
+      </IconButton>
+
+      <IconButton
+        data-testid="density-toggle"
+        label={density === 'compact' ? '切换为舒适密度' : '切换为紧凑密度'}
+        title={density === 'compact' ? '当前：紧凑密度' : '当前：舒适密度'}
+        size="sm"
+        className="rounded-full"
+        aria-pressed={density === 'comfortable'}
+        onClick={toggleShellDensity}
+      >
+        {density === 'compact' ? (
+          <Rows4 className="h-3.5 w-3.5" aria-hidden="true" />
+        ) : (
+          <Rows3 className="h-3.5 w-3.5" aria-hidden="true" />
+        )}
+      </IconButton>
+
+      <IconButton
         data-testid="theme-toggle"
         label={theme === 'dark' ? '切换浅色主题' : '切换深色石墨主题'}
         size="sm"
+        className="rounded-full"
+        aria-pressed={theme === 'dark'}
+        aria-keyshortcuts="T"
         onClick={() => appStore.toggleTheme()}
       >
         {theme === 'dark' ? (

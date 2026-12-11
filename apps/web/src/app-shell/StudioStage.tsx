@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { AGENT_RUNTIME_IDS } from '@pa/contracts'
 import { PanelRight, ShieldCheck } from 'lucide-react'
-import { appStore, useAppState, type NavId, type ToolId } from '../app/app-store'
+import { useAppState, type NavId, type ToolId } from '../app/app-store'
 import { isExplicitMockMode } from '../app/api-transport'
 import { getControlPlaneStream } from '../app/control-plane-stream'
 import { runLiveBootstrap } from '../app/live-bootstrap'
@@ -13,6 +13,7 @@ import {
   StatusPill,
   UnknownState,
 } from '../primitives'
+import { toggleInspectorDrawer } from './shell-actions'
 import type { ViewportTier } from './useViewportTier'
 
 const LazyHerdrWorkspace = lazy(() => import('../features/herdr').then((m) => ({ default: m.HerdrWorkspace })))
@@ -111,14 +112,9 @@ export function StudioStage({ tier }: StudioStageProps) {
           <button
             type="button"
             data-testid="open-inspector-drawer"
-            onClick={() =>
-              appStore.toggleDrawer({
-                id: 'stage-inspector',
-                title: '控制面检查器',
-                subtitle: 'GET /v1/ui/events',
-                kind: 'inspector',
-              })
-            }
+            title="控制面检查器 I"
+            aria-keyshortcuts="I"
+            onClick={toggleInspectorDrawer}
             className="inline-flex h-7 items-center gap-1.5 rounded-md border border-hairline bg-control px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-control-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <PanelRight className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
