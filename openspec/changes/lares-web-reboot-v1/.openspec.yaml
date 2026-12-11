@@ -1,0 +1,11 @@
+schema: spec-driven
+created: 2026-12-11
+goal: 从零重构 apps/web/ 为 Graphite 工程工作室前端（悬浮胶囊壳层、单条 SSE、能力诚实多 Agent 编排、纯 7-Agent 原生配额、四根零重型壳工作台），并以 M0-M8 分阶段可视化门禁交付。
+affected_areas:
+  - apps/web
+  - packages/contracts
+  - packages/api-client
+  - server
+  - docs
+x-depends-on:
+  - mira-studio-v7

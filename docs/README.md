@@ -21,6 +21,8 @@ Web vNext 的当前规范和 R1–R6 交付状态见 [OpenSpec 变更](../opensp
 - [ADR 0008：失败分类判据](./adr/0008-failure-classification.md)：负载假失败与真回归用单跑一次区分的依据和边界。何时更新：判据、实测依据或分类脚本行为改变。
 - [ADR 0009：5+1 信息架构收敛与 Herdr 双模式导航](./adr/0009-ia-5-plus-1-convergence.md)：取代旧版工坊/6+1 侧栏，锁定 `inbox / bots / agents(含 automation) / connectors / assets + system` 5+1 导航、`/fleet` 上下文模式与路由迁移/回滚策略（默认落点与壳层演进见 ADR 0010）。何时更新：主侧栏槽位、移动端 Dock 或 `/fleet` 模式边界改变。
 - [ADR 0010：Web vNext 目录树壳层、双槽固定画布与混合蜂群架构](./adr/0010-web-vnext-directory-tree-and-beeswarm.md)：局部修订 ADR 0009 确立 Web 默认落点 `/` -> `/bots`（保留 `/inbox` 为槽位 #1 与 `desktop/capsule.go` 默认 `"/inbox"`），锁定单一 256px 目录树侧栏（`nav-*`/`tree-*`）+ 双槽固定画布、`GET /v1/swarm/situational-brief` 混合蜂群态势脉搏与 `wake_mentions` 护栏，以及 Web Clean-Slate 删减与 E2E 覆盖替代策略。何时更新：Web 默认入口、目录树/双槽画布结构、混合蜂群协议护栏或前端删减/替代门禁改变。
+- [ADR 0011：Mira Studio v7 悬浮胶囊壳层与能力诚实多 Agent 架构](./adr/0011-mira-studio-v7-floating-capsule-and-capability-honest-agents.md)：锁定 32px 空拖拽条 + 40px 左右悬浮胶囊、AGY/Kimi 独占 Swarm、Subagent 树与 `/btw`、纯 7-Agent 原生配额与四根工作台支柱。何时更新：悬浮胶囊边界、能力诚实策略或工作台支柱增减。
+- [ADR 0012：Web 前端从零重构 — Graphite 工程工作室](./adr/0012-web-ground-up-reboot-graphite-studio.md)：确立清空旧 `apps/web/` 后从零按 Graphite 设计系统、`GET /v1/ui/events` 唯一 SSE、配额未知不归零、零重型壳与 M0-M8 分阶段视觉矩阵重建新前端。何时更新：前端壳层、SSE 规范、配额测量语义或阶段验收矩阵改变。
 - [系统架构总览](./architecture/overview.md)：客户端、桌面、服务端、共享包、node 分层和主数据流。何时更新：顶层模块边界、核心数据流或唯一写者改变。
 - [单人公司与全能个人管家演进架构方案](./architecture/one-person-company-architecture.md)：面向独立开发者/超级个体的五层演进架构、招聘/排班/资产巡检数据流、5+1 IA 融合边界与分阶段路线。何时更新：单人公司演进边界、核心数据流或阶段路线改变。
 - [2026-11-27 lares-node 长跑实测](./architecture/node-soak-2026-11-27.md) 记录 Native PTY、WebSocket 和 transcript 负载下的逐 30 秒采样。复核该次运行时查阅。
