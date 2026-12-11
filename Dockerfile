@@ -17,7 +17,7 @@ RUN mkdir -p /out/node-dist \
          && printf '%s\n' "${LARES_VERSION}" > /out/node-dist/VERSION; \
        fi
 
-FROM oven/bun:1.4.2 AS workspace
+FROM oven/bun:1.4.5 AS workspace
 WORKDIR /app
 COPY package.json bun.lock ./
 COPY server/package.json ./server/
@@ -58,7 +58,7 @@ EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s CMD wget -qO- http://127.0.0.1:8080/gateway-healthz >/dev/null || exit 1
 
 # Target 2: Headless API control plane + lares-node (no static web assets)
-FROM oven/bun:1.4.2 AS lares-api
+FROM oven/bun:1.4.5 AS lares-api
 ARG LARES_VERSION=0.1.0
 ARG VCS_REF=unknown
 LABEL org.opencontainers.image.title="Lares API" \
@@ -94,7 +94,7 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s CMD curl -fsS --max-t
 CMD ["bun", "run", "src/main.ts"]
 
 # Target 3 (default): Single-container All-in-One (API + embedded Web + PGlite + lares-node)
-FROM oven/bun:1.4.2 AS lares-aio
+FROM oven/bun:1.4.5 AS lares-aio
 ARG LARES_VERSION=0.1.0
 ARG VCS_REF=unknown
 LABEL org.opencontainers.image.title="Lares" \
